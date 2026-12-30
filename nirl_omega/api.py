@@ -241,6 +241,15 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
 
+    @app.get(f"{API_PREFIX}/infinity/summary", dependencies=auth)
+    def infinity_summary():
+        from .infinity import (ENGINE_META, FOUNDATION_SYSTEMS, INSTITUTES_60, LAYERS,
+                               SCALE_RECORDS, validate_registries)
+        return {"registries": validate_registries(), "layers": LAYERS,
+                "institutes_60": INSTITUTES_60, "scales": SCALE_RECORDS,
+                "foundations": FOUNDATION_SYSTEMS, "engines": ENGINE_META,
+                "note": "logical institutes, not real institutions; no AGI/discovery claims"}
+
     @app.get(f"{API_PREFIX}/system/status", dependencies=auth)
     def system_status():
         return {"version": __version__,
