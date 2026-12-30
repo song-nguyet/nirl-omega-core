@@ -1,5 +1,23 @@
 # Changelog
 
+## v3.0.0-omega-infinity — 2026-12-30
+- NIRL Ω∞ layer (`nirl_omega/infinity/`): 15-layer architecture registry,
+  60 logical institutes (6 divisions, 17 tested / 43 proposed), 12 research
+  scales, 10 foundation systems (2 proposed), 22-repo ecosystem decision
+  (modular monorepo, no empty repos).
+- 20 intelligence engines implemented and unit-tested with measured
+  synthetic results; causal engine refuses without randomized design;
+  math proof via SymPy (Lean/Z3 NOT_RUN).
+- 22-step research workflow with immutable hash-chained version history,
+  Evidence Constitution validator, Knowledge Fabric (graph + hashing-vector
+  search), Scientific Memory (no silent promotion), Independent Science
+  Network (blind review/COI/disputes), governance risk gates
+  (bio/chem/physical/cyber/dual-use/human-subjects), model router with
+  cost/token accounting, experiment cloud secure defaults.
+- API: GET /api/v1/infinity/summary. Docs: OMEGA-INFINITY.md,
+  ACCEPTANCE-OMEGA-INFINITY.md. Benchmarks: scripts/bench_infinity.py.
+- No AGI/ASI/discovery claims; E4 not achieved.
+
 ## v2.0.0 — 2026-12-30
 - Master Prompt upgrade: full spec repository structure (core/institutes/
   agents/adapters/backend/frontend/mobile/benchmarks/datasets/evidence/
