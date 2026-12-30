@@ -43,7 +43,9 @@ def test_engines_measured():
     rng = np.random.default_rng(0)
     assert E.discovery(np.array([0.0, 0.1, 5.0, 5.1]))["largest_gap"] > 4.0
     t = np.sin(2 * np.pi * np.arange(200) / 20)
-    assert E.pattern_recognition(t, 20)["autocorr_at_period"] > 0.9
+    # Exact mathematical value is 0.9 (180/200 overlapping terms);
+    # strict >0.9 is a float-boundary flake (core#8). Use tolerance.
+    assert E.pattern_recognition(t, 20)["autocorr_at_period"] == pytest.approx(0.9, abs=1e-9)
     assert E.causal_ate(rng.normal(1, 1, 100), rng.normal(0, 1, 100))["status"] == "REFUSED"
     ate = E.causal_ate(rng.normal(1, 1, 500), rng.normal(0, 1, 500), design="randomized")
     assert abs(ate["ate"] - 1.0) < 0.3
