@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field
 from . import __version__
 from .benchmarks import _BENCHMARKS, run_benchmarks
 from .database import Database, storage_adapters
+from .infinity import ENGINE_META, FOUNDATION_SYSTEMS, INSTITUTES_60, LAYERS, SCALE_RECORDS, validate_registries
 from .institutes import INSTITUTES, get_institute, validate_institutes
 from .security import RESOURCE_LIMITS, SECURE_DEFAULTS, AuditLog, check_permission
 
@@ -243,8 +244,6 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
 
     @app.get(f"{API_PREFIX}/infinity/summary", dependencies=auth)
     def infinity_summary():
-        from .infinity import (ENGINE_META, FOUNDATION_SYSTEMS, INSTITUTES_60, LAYERS,
-                               SCALE_RECORDS, validate_registries)
         return {"registries": validate_registries(), "layers": LAYERS,
                 "institutes_60": INSTITUTES_60, "scales": SCALE_RECORDS,
                 "foundations": FOUNDATION_SYSTEMS, "engines": ENGINE_META,
