@@ -3,11 +3,10 @@ hypothesis certification gates, simulation labs, compute honesty, governance."""
 import pytest
 
 from nirl_omega import federation, labs
-from nirl_omega.institutes import INSTITUTES, validate_institutes
-from nirl_omega.knowledge_graph import HypothesisEngine, KnowledgeGraph
+from nirl_omega.institutes import validate_institutes
+from nirl_omega.knowledge_graph import HypothesisEngine
 from nirl_omega.runner import seed_graph, seed_registry
-from nirl_omega.systems import (compute_adapters, governance_check,
-                                validate_evidence_metadata)
+from nirl_omega.systems import compute_adapters, governance_check, validate_evidence_metadata
 
 
 def test_institutes_complete_and_honest():

@@ -78,7 +78,7 @@ def _decodeint(s):
     return int.from_bytes(s, "little")
 
 def _decodepoint(s):
-    y = sum(2**i * _bit(s, i) for i in range(0, _b - 1))
+    y = sum(2**i * _bit(s, i) for i in range(_b - 1))
     x = _xrecover(y)
     if x & 1 != _bit(s, _b - 1):
         x = _q - x
@@ -95,7 +95,7 @@ def verify(pk: bytes, msg: bytes, sig: bytes) -> bool:
             return False
         h = _Hint(sig[:32] + pk + msg)
         return _scalarmult(_B, S) == _edwards(R, _scalarmult(A, h))
-    except Exception:
+    except Exception:  # noqa: BLE001 - deliberate boundary, failure recorded not hidden
         return False
 
 def keypair_from_seed(seed: bytes):

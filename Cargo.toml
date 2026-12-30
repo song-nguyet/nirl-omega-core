@@ -1,0 +1,7 @@
+# Rust components are PLANNED, not implemented: the build VM has no cargo
+# toolchain, so no Rust code is compiled or claimed in this release.
+# This manifest reserves the workspace layout for a future
+# performance/security-critical crate (e.g. ledger verification).
+[workspace]
+members = []
+resolver = "2"

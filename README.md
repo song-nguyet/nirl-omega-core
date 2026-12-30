@@ -1,62 +1,70 @@
-# NIRL Omega Core
+# NIRL Ω Core
 
-Universal, multidisciplinary, evidence-driven research infrastructure:
-universal research registry, data federation, 31 research institutes,
-cosmic knowledge graph + hypothesis engine, simulation labs, universal
-compute adapters, governance gates, Omega evidence metadata, and an
-Ed25519-signed evidence ledger.
+Cosmic-scale universal research infrastructure: a production-oriented,
+modular platform for evidence-driven research across quantum physics,
+mathematics, chemistry, biology, AI/AGI, Neuralese, robotics, computing,
+Earth/planetary science, astrophysics and cosmology. These are research
+domains with protocols and governance — not claims of capability in every
+field. Evidence before conclusions; simulations are labelled simulation;
+absent hardware/credentials/tools are NOT_RUN, never fabricated; E4
+requires an unaffiliated party.
 
-Extracted from [song-nguyet/nirl-research-lab](https://github.com/song-nguyet/nirl-research-lab)
-v4.0.0-omega (head `1fcb33dd0571`) as a standalone package with no
-dependency on that repository's neuralese-audit code. License follows
-the source repository (no separate license file was present there at
-extraction time).
-
-This is research infrastructure, not a claim that NIRL has solved
-fundamental scientific problems. Simulations are labelled simulation;
-absent hardware or credentials are reported NOT_RUN, never fabricated;
-AI proposers cannot certify their own conclusions; E4 requires an
-unaffiliated party.
+Extracted from song-nguyet/nirl-research-lab v4.0.0-omega, upgraded to
+v2.0.0 per the Master Prompt (structure, central systems, multi-agent,
+adapters, API, benchmarks, security, CI/CD). License: MIT (see LICENSE).
 
 ## Install
 
 ```sh
-pip install -e .
+pip install -e ".[api]"      # runtime + API
+pip install -e ".[dev,api]"  # + tests/lint/typecheck/security tools
 ```
 
 ## Use
 
 ```sh
 nirl-omega institutes   # validate the 31 institutes
-nirl-omega compute      # hardware/compute adapter honesty report
-nirl-omega run          # federation queries + simulation labs -> signed evidence
-pytest -q
+nirl-omega compute      # compute adapter honesty report
+nirl-omega run          # federation + simulation labs -> signed evidence
+nirl-omega bench        # benchmark framework, JSON raw results
+nirl-omega dashboard    # render frontend/dashboard/index.html
+nirl-omega neuralese    # read-only Neuralese target commit SHAs
+uvicorn nirl_omega.api:app --host 127.0.0.1 --port 8000
+pytest -q && ruff check . && mypy nirl_omega && bandit -r nirl_omega -ll
 ```
 
-`nirl-omega run` writes `evidence/omega/*.json`,
-`evidence/ledger/ledger.jsonl` (append-only, hash-chained, Ed25519
-signed when `evidence/ledger/signing_seed.hex` exists locally — never
-commit that seed) and `docs/omega-portal.html` under the current
-directory.
+## Implemented systems
 
-## Modules
+- Orchestrator, experiment planner, execution gateway (dry-run default,
+  no arbitrary shell, credential isolation, timeout/cancel; process
+  isolation is not a complete sandbox), research registry, policy
+  engine, independent review E0-E4.
+- Cosmic knowledge graph + hypothesis engine (provenance, competing
+  theories, `causes` edges need a research design), mathematical
+  verification (SymPy symbolic / numerical / counterexample; Lean/Z3
+  adapters NOT_RUN when absent).
+- Multi-agent framework: 10 roles, permissions, tool allowlists,
+  budgets, human approval gates, COI; agents cannot self-approve.
+- LLM adapters (OpenAI/Anthropic/Gemini/DeepSeek/OpenAI-compatible/
+  Ollama/vLLM/custom), env-only keys, cost/usage tracking; NOT_RUN
+  without credentials.
+- Data federation: NOAA/CERN/UniProt/Crossref/PubMed/EuropePMC/Zenodo
+  verified live; NASA/ESA/Materials Project/OpenAlex NOT_RUN with
+  recorded reasons (timeout/credential/rate-limit).
+- Neuralese integration: 14 read-only targets with live commit SHAs.
+- SQLite database with migrations, backup/restore, integrity checks;
+  FastAPI with 12 endpoint groups, OpenAPI, RBAC, rate limiting,
+  audit logging; static dashboard from real data.
+- Benchmark framework with measured raw results in
+  `evidence/benchmarks-v2.json`; Ed25519-signed append-only evidence
+  ledger (local hash chain is not tamper-proof without anchoring).
 
-- `nirl_omega.institutes` — 31 institutes with methodology, protocols,
-  reviewers, acceptance and falsification conditions; honest capability
-  labels (simulation_e1 / data_federation / not_run).
-- `nirl_omega.federation` — NASA/CERN/NOAA/ESA/UniProt/Materials
-  Project/Crossref connectors with license, access policy, rate-limit
-  and payload SHA-256. NOAA/CERN/UniProt/Crossref verified live;
-  NASA/ESA/Materials Project NOT_RUN with recorded reasons.
-- `nirl_omega.knowledge_graph` — provenance-carrying graph, competing
-  theories, contradictions preserved, `causes` edges rejected without a
-  research design; hypothesis engine with certification gates.
-- `nirl_omega.labs` — E1 simulation experiments with analytic baselines
-  and falsification conditions (CHSH, Kepler, Ising, Lennard-Jones,
-  LIF, Q-learning, PD control, Hubble fit on synthetic data, LCDM age,
-  finite Goldbach check — not a proof).
-- `nirl_omega.systems` — universal research registry, compute adapters,
-  governance gates, evidence metadata validation, portal rendering.
-- `nirl_omega.ledger` / `nirl_omega.ed25519` — append-only signed
-  evidence ledger.
-- `nirl_omega.runner` — end-to-end Omega run.
+## Planned / NOT_RUN (honest)
+
+Rust components (no cargo on build VM), native Android APK (Termux/API
+client documented), PostgreSQL/object/graph/vector storage adapters,
+Docker execution verification (no daemon on build VM), GPU/cloud/HPC/
+quantum backends, external E4 reproduction.
+
+See `docs/ACCEPTANCE-V2-OMEGA-CORE.md` for per-item acceptance with
+test commands and actual results, and `docs/IMPLEMENTATION-REPORT.md`.

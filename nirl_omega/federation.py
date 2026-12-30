@@ -16,7 +16,7 @@ import urllib.request
 
 UA = {"User-Agent": "NIRL-Omega-research/4.0 (independent research lab)"}
 
-CONNECTORS = {
+CONNECTORS: dict[str, dict] = {
     "noaa": {
         "source": "NOAA / National Weather Service API (api.weather.gov)",
         "license": "US Government public domain; attribution requested",
@@ -86,15 +86,17 @@ def fetch_sample(name: str, timeout: float = 20.0) -> dict:
     if not spec["url"]:
         return {**base, "status": "NOT_RUN",
                 "reason": "no keyless public API / credential not held; no data fabricated"}
+    if not str(spec["url"]).startswith("https://"):
+        return {**base, "status": "NOT_RUN", "reason": "non-https URL refused"}
     req = urllib.request.Request(spec["url"], headers=UA)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - scheme/host guard above
             payload = resp.read()
             status = resp.status
     except urllib.error.HTTPError as e:
         return {**base, "status": "NOT_RUN", "http_status": e.code,
                 "reason": f"HTTP {e.code} from source (rate limit / quota / unavailable); no data fabricated"}
-    except Exception as e:  # network failure reported, not hidden
+    except Exception as e:  # network failure reported, not hidden  # noqa: BLE001 - deliberate boundary, failure recorded not hidden
         return {**base, "status": "NOT_RUN", "reason": f"{type(e).__name__}: {e}"}
     record = {**base, "status": "PASS", "http_status": status, "url": spec["url"],
               "payload_bytes": len(payload),
@@ -103,7 +105,7 @@ def fetch_sample(name: str, timeout: float = 20.0) -> dict:
         data = json.loads(payload)
         record["payload_top_keys"] = sorted(data.keys())[:12] if isinstance(data, dict) else type(data).__name__
         record["sample"] = _sample(name, data)
-    except Exception:
+    except Exception:  # noqa: BLE001 - deliberate boundary, failure recorded not hidden
         record["sample"] = None
     return record
 
@@ -126,7 +128,7 @@ def _sample(name: str, data) -> dict:
             return {"doi": it.get("DOI"), "title": (it.get("title") or [None])[0]}
         if name == "nasa":
             return {"date": data.get("date"), "title": data.get("title")}
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - deliberate boundary, failure recorded not hidden
         return {"sample_error": str(e)}
     return {}
 

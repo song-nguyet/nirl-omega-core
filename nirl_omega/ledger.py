@@ -8,8 +8,15 @@ attacker can rewrite the entire ledger and recompute hashes. That is why every r
 is also Ed25519-signed with a lab key kept outside the repo, and independent backups /
 external anchoring of the head hash are required for E4-grade evidence.
 """
-import hashlib, json, os, platform, sys, time, uuid
+import hashlib
+import json
+import os
+import platform
+import sys
+import time
+import uuid
 from pathlib import Path
+
 from . import ed25519
 
 REQUIRED_FIELDS = ["experiment_id","claim_id","repository","commit_sha","source_hash",
@@ -65,9 +72,9 @@ class Ledger:
         rec["record_hash"] = sha256_hex(canonical(body))
         if self.seed:
             rec["signature"] = ed25519.sign(self.seed, bytes.fromhex(rec["record_hash"])).hex()
-            rec["public_key"] = self.public_key.hex()
-        with self.path.open("a") as f:
-            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            rec["public_key"] = self.public_key.hex() if self.public_key else None
+        with self.path.open("a") as fh:
+            fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
         return rec
 
     # --- V2 append-only interface aliases ---

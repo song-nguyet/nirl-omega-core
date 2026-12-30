@@ -11,6 +11,9 @@ def main(argv=None) -> int:
     sub.add_parser("run", help="federation queries + simulation labs -> signed evidence")
     sub.add_parser("institutes", help="validate the 31 institutes")
     sub.add_parser("compute", help="hardware/compute adapter honesty report")
+    sub.add_parser("bench", help="run the benchmark framework, print JSON")
+    sub.add_parser("dashboard", help="render frontend/dashboard/index.html")
+    sub.add_parser("neuralese", help="fetch read-only Neuralese target SHAs")
     args = ap.parse_args(argv)
     if args.cmd == "run":
         from .runner import main as run_main
@@ -21,6 +24,15 @@ def main(argv=None) -> int:
     elif args.cmd == "compute":
         from .systems import compute_adapters
         print(json.dumps(compute_adapters(), indent=1))
+    elif args.cmd == "bench":
+        from .benchmarks import run_benchmarks
+        print(json.dumps(run_benchmarks(), indent=1, default=str))
+    elif args.cmd == "dashboard":
+        import runpy
+        runpy.run_path("scripts/build_dashboard.py", run_name="__main__")
+    elif args.cmd == "neuralese":
+        from .neuralese_integration import fetch_all
+        print(json.dumps(fetch_all(), indent=1, default=str))
     return 0
 
 

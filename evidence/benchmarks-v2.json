@@ -1,0 +1,229 @@
+{
+ "seed": 20261230,
+ "metadata": {
+  "platform": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "processor": "x86_64",
+  "cpu_count": 4,
+  "python": "3.12.3",
+  "max_rss_kb": 22196
+ },
+ "measured_at": "2026-12-30T12:54:16Z",
+ "results": {
+  "orchestrator_throughput": {
+   "benchmark": "orchestrator_throughput",
+   "note": "local deterministic keyword classifier (this module), not a separate orchestrator service",
+   "dataset_size": 200,
+   "seconds": {
+    "n": 5,
+    "mean": 9.816100005082262e-05,
+    "std": 1.0286338748257509e-05,
+    "min": 8.863300013217668e-05,
+    "max": 0.0001165040000614681,
+    "raw": [
+     0.0001165040000614681,
+     9.532299986858561e-05,
+     8.90129999788769e-05,
+     0.00010133200021300581,
+     8.863300013217668e-05
+    ]
+   },
+   "tasks_per_second": 2037469.0548838181,
+   "baseline_len_scan_seconds": {
+    "n": 5,
+    "mean": 6.1554000239993915e-06,
+    "std": 6.694477917439628e-07,
+    "min": 5.548999979509972e-06,
+    "max": 7.381000159512041e-06,
+    "raw": [
+     7.381000159512041e-06,
+     6.320000011328375e-06,
+     5.899000143472222e-06,
+     5.627999826174346e-06,
+     5.548999979509972e-06
+    ]
+   }
+  },
+  "knowledge_graph_ops": {
+   "benchmark": "knowledge_graph_ops",
+   "nodes": 200,
+   "edges": 199,
+   "seconds": {
+    "n": 5,
+    "mean": 0.00040922180000961815,
+    "std": 6.399194893666848e-05,
+    "min": 0.000354631999925914,
+    "max": 0.0005307159999574651,
+    "raw": [
+     0.0005307159999574651,
+     0.0004019730001800781,
+     0.0003581569999369094,
+     0.000354631999925914,
+     0.00040063100004772423
+    ]
+   },
+   "ops_per_second": 975021.3698063546
+  },
+  "hypothesis_workflow_validation": {
+   "benchmark": "hypothesis_workflow_validation",
+   "hypotheses": 50,
+   "seconds": {
+    "n": 5,
+    "mean": 0.00016274620002150187,
+    "std": 2.828573825909705e-05,
+    "min": 0.00013666500012732286,
+    "max": 0.0002112770000621822,
+    "raw": [
+     0.00017749600010574795,
+     0.00013887899990550068,
+     0.00014941399990675563,
+     0.0002112770000621822,
+     0.00013666500012732286
+    ]
+   },
+   "workflows_per_second": 307226.83536324685
+  },
+  "experiment_scheduling": {
+   "benchmark": "experiment_scheduling",
+   "jobs": 500,
+   "note": "priority-queue schedule/drain, fixed seeded priorities",
+   "seconds": {
+    "n": 5,
+    "mean": 0.00023555319994557068,
+    "std": 2.2458387695418105e-05,
+    "min": 0.00021330000004127214,
+    "max": 0.00027370999987397227,
+    "raw": [
+     0.00027370999987397227,
+     0.00023271899999599555,
+     0.0002444669999022153,
+     0.00021356999991439807,
+     0.00021330000004127214
+    ]
+   },
+   "jobs_per_second": 2122662.736551807
+  },
+  "agent_coordination": {
+   "benchmark": "agent_coordination",
+   "status": "stub_simulation",
+   "agents": 8,
+   "rounds": 100,
+   "messages": 800,
+   "seconds": {
+    "n": 5,
+    "mean": 0.00011806920001617982,
+    "std": 5.407266608331702e-06,
+    "min": 0.0001114670001243212,
+    "max": 0.00012371599996185978,
+    "raw": [
+     0.00012092099996152683,
+     0.00012371599996185978,
+     0.0001114670001243212,
+     0.00012263400003575953,
+     0.00011160799999743176
+    ]
+   },
+   "messages_per_second": 6775687.477262238
+  },
+  "evidence_ledger": {
+   "benchmark": "evidence_ledger",
+   "records": 20,
+   "signed": true,
+   "append_seconds": {
+    "n": 2,
+    "mean": 8.506853115000013,
+    "std": 0.039977316999966206,
+    "min": 8.466875798000046,
+    "max": 8.546830431999979,
+    "raw": [
+     8.466875798000046,
+     8.546830431999979
+    ]
+   },
+   "append_records_per_second": 2.3510456486822706,
+   "verify_seconds": {
+    "n": 2,
+    "mean": 8.438569966499927,
+    "std": 0.045270885500031,
+    "min": 8.393299080999896,
+    "max": 8.483840851999958,
+    "raw": [
+     8.483840851999958,
+     8.393299080999896
+    ]
+   },
+   "verify_records_per_second": 2.3700698198151477
+  },
+  "database_performance": {
+   "benchmark": "database_performance",
+   "engine": "sqlite3 (stdlib)",
+   "rows": 200,
+   "insert_seconds": {
+    "n": 3,
+    "mean": 0.005755535333340352,
+    "std": 0.00038435631735399923,
+    "min": 0.005429327000001649,
+    "max": 0.006295184000009613,
+    "raw": [
+     0.006295184000009613,
+     0.005429327000001649,
+     0.005542095000009795
+    ]
+   },
+   "inserts_per_second": 34749.15684062452,
+   "list_seconds": {
+    "n": 3,
+    "mean": 0.0008481910000076217,
+    "std": 0.00010537152692855169,
+    "min": 0.0007359930000347958,
+    "max": 0.0009892220000438101,
+    "raw": [
+     0.0009892220000438101,
+     0.0008193579999442591,
+     0.0007359930000347958
+    ]
+   }
+  },
+  "reproducibility": {
+   "benchmark": "reproducibility",
+   "seed": 20261230,
+   "draws": 1000,
+   "seconds": 0.0022979640000357904,
+   "same_seed_identical": true,
+   "different_seed_differs": true,
+   "digest_sha256": "7967c259715f991328160201d5c48b7ebfb94d11b32499f0ff287ba27d2d19ac"
+  },
+  "resource_consumption": {
+   "benchmark": "resource_consumption",
+   "max_rss_kb": 22196,
+   "cpu_count": 4,
+   "note": "ru_maxrss of this process at call time (KB on Linux)"
+  },
+  "failure_recovery": {
+   "benchmark": "failure_recovery",
+   "note": "deterministic injected failures (2 fails then success), no backoff sleep",
+   "seconds": {
+    "n": 5,
+    "mean": 4.717000047094189e-06,
+    "std": 4.167851503943234e-06,
+    "min": 1.812000164136407e-06,
+    "max": 1.2840000181313371e-05,
+    "raw": [
+     1.2840000181313371e-05,
+     4.4270000216783956e-06,
+     2.5740000637597404e-06,
+     1.931999804583029e-06,
+     1.812000164136407e-06
+    ]
+   },
+   "attempts_used": [
+    3,
+    3,
+    3,
+    3,
+    3
+   ],
+   "recovered": true
+  }
+ }
+}

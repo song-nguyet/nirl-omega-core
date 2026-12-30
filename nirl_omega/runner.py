@@ -9,19 +9,22 @@ from __future__ import annotations
 import hashlib
 import json
 import platform
-import sys
 import time
 from pathlib import Path
 
 ROOT = Path.cwd()  # data root: evidence/ and docs/ are written here
 
-from .ledger import Ledger  # noqa: E402
-from . import federation, labs  # noqa: E402
-from .institutes import INSTITUTES, validate_institutes  # noqa: E402
-from .knowledge_graph import HypothesisEngine, KnowledgeGraph  # noqa: E402
-from .systems import (UniversalResearchRegistry, compute_adapters,  # noqa: E402
-                                governance_check, render_portal,
-                                validate_evidence_metadata)
+from . import federation, labs
+from .institutes import INSTITUTES, validate_institutes
+from .knowledge_graph import HypothesisEngine, KnowledgeGraph
+from .ledger import Ledger
+from .systems import (
+    UniversalResearchRegistry,
+    compute_adapters,
+    governance_check,
+    render_portal,
+    validate_evidence_metadata,
+)
 
 NEURALESE_REPOS = ["holoneuralese", "neuralese-sdk", "jko-neuralese",
                    "neuralese-stego-sspj", "neuralese-pocket-lab", "sheaf-neuralese",

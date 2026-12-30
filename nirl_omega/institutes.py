@@ -137,7 +137,7 @@ _RAW = [
   "Signal explained by selection effects => claim rejected","simulation_e1"),
 ]
 
-INSTITUTES = [
+INSTITUTES: list[dict] = [
     {
         "id": i, "name": n, "target_scale": s, "scope": sc,
         "methodology": m,

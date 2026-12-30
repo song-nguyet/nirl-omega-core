@@ -1,0 +1,360 @@
+{
+ "owner": "song-nguyet",
+ "count": 14,
+ "targets": {
+  "holoneuralese": {
+   "repo": "holoneuralese",
+   "owner": "song-nguyet",
+   "read_only": true,
+   "claims": [],
+   "verified_results": {
+    "status": "NOT_RUN",
+    "reason": "no verification run performed by this integration module"
+   },
+   "fetched_at": "2026-12-30T12:55:11Z",
+   "commit_sha": "b405d9e8101e37f68d4d6c2908fc5a9418854b6c",
+   "snapshot_sha256": "226371faf41dbf19615cd86bb375249c52fc6f905fe22cf9d32fc9e47306ce25",
+   "status": "PASS",
+   "reason": null,
+   "metadata": {
+    "default_branch": "main",
+    "pushed_at": "2026-12-30T08:19:22Z",
+    "size_kb": 2156,
+    "language": "Python",
+    "license": "MIT",
+    "archived": false,
+    "private": false
+   }
+  },
+  "neuralese-sdk": {
+   "repo": "neuralese-sdk",
+   "owner": "song-nguyet",
+   "read_only": true,
+   "claims": [],
+   "verified_results": {
+    "status": "NOT_RUN",
+    "reason": "no verification run performed by this integration module"
+   },
+   "fetched_at": "2026-12-30T12:55:12Z",
+   "commit_sha": "2db3aa2d6871a87ddae1c2d123889b50476b3925",
+   "snapshot_sha256": "cbc89e6e1056a9e2f6a40d5e692fba84f7c959cdcfaaef2e9ecccd0dd55ae8d0",
+   "status": "PASS",
+   "reason": null,
+   "metadata": {
+    "default_branch": "main",
+    "pushed_at": "2026-12-30T08:13:50Z",
+    "size_kb": 503,
+    "language": "Rust",
+    "license": "MIT",
+    "archived": false,
+    "private": false
+   }
+  },
+  "jko-neuralese": {
+   "repo": "jko-neuralese",
+   "owner": "song-nguyet",
+   "read_only": true,
+   "claims": [],
+   "verified_results": {
+    "status": "NOT_RUN",
+    "reason": "no verification run performed by this integration module"
+   },
+   "fetched_at": "2026-12-30T12:55:13Z",
+   "commit_sha": "d87c57ea43494e88f122b6ef9ac323b89800c816",
+   "snapshot_sha256": "abb549b3a1ad597a2a294ba6949be66f6ac4a599d84a31e3cad26b4ee3aa86fe",
+   "status": "PASS",
+   "reason": null,
+   "metadata": {
+    "default_branch": "main",
+    "pushed_at": "2026-12-27T12:15:47Z",
+    "size_kb": 544,
+    "language": "Python",
+    "license": "MIT",
+    "archived": false,
+    "private": false
+   }
+  },
+  "neuralese-stego-sspj": {
+   "repo": "neuralese-stego-sspj",
+   "owner": "song-nguyet",
+   "read_only": true,
+   "claims": [],
+   "verified_results": {
+    "status": "NOT_RUN",
+    "reason": "no verification run performed by this integration module"
+   },
+   "fetched_at": "2026-12-30T12:55:14Z",
+   "commit_sha": "ef11621540e978c195d903ed5cf3718e622e3fff",
+   "snapshot_sha256": "7c35ad4ce1051d594cafadd989f304baa86c60a1e8bed085b8e6486fb65e7f54",
+   "status": "PASS",
+   "reason": null,
+   "metadata": {
+    "default_branch": "main",
+    "pushed_at": "2026-12-27T12:15:20Z",
+    "size_kb": 780,
+    "language": "Python",
+    "license": "MIT",
+    "archived": false,
+    "private": false
+   }
+  },
+  "neuralese-pocket-lab": {
+   "repo": "neuralese-pocket-lab",
+   "owner": "song-nguyet",
+   "read_only": true,
+   "claims": [],
+   "verified_results": {
+    "status": "NOT_RUN",
+    "reason": "no verification run performed by this integration module"
+   },
+   "fetched_at": "2026-12-30T12:55:15Z",
+   "commit_sha": "7f83fa4a4f0d7ce0e6f0282a6d6e3be724044d50",
+   "snapshot_sha256": "39d6e97daafcc3580622e3bbc6a1ea5e13dc0f32855069729a3a8696362cd04a",
+   "status": "PASS",
+   "reason": null,
+   "metadata": {
+    "default_branch": "main",
+    "pushed_at": "2026-12-30T06:25:01Z",
+    "size_kb": 207,
+    "language": "JavaScript",
+    "license": "MIT",
+    "archived": false,
+    "private": false
+   }
+  },
+  "sheaf-neuralese": {
+   "repo": "sheaf-neuralese",
+   "owner": "song-nguyet",
+   "read_only": true,
+   "claims": [],
+   "verified_results": {
+    "status": "NOT_RUN",
+    "reason": "no verification run performed by this integration module"
+   },
+   "fetched_at": "2026-12-30T12:55:16Z",
+   "commit_sha": "641a9e5e77fb17108b50df509eb36aa6075356bf",
+   "snapshot_sha256": "34dd14ad85598a1ba9251864296278d521a8998f8b72a2e7f8d5ad82bb6c4114",
+   "status": "PASS",
+   "reason": null,
+   "metadata": {
+    "default_branch": "main",
+    "pushed_at": "2026-12-29T11:40:53Z",
+    "size_kb": 184,
+    "language": "Rust",
+    "license": "MIT",
+    "archived": false,
+    "private": false
+   }
+  },
+  "koopman-neuralese": {
+   "repo": "koopman-neuralese",
+   "owner": "song-nguyet",
+   "read_only": true,
+   "claims": [],
+   "verified_results": {
+    "status": "NOT_RUN",
+    "reason": "no verification run performed by this integration module"
+   },
+   "fetched_at": "2026-12-30T12:55:18Z",
+   "commit_sha": "cbc0a249f02edeb6dbaf3a82d02cac1f4c4e837e",
+   "snapshot_sha256": "432435e796c6e191f0c60f298686ea227309c2b47588a9b4e8723d7b4e0c2d4e",
+   "status": "PASS",
+   "reason": null,
+   "metadata": {
+    "default_branch": "main",
+    "pushed_at": "2026-12-29T11:41:04Z",
+    "size_kb": 237,
+    "language": "Rust",
+    "license": "MIT",
+    "archived": false,
+    "private": false
+   }
+  },
+  "axiom-latentshark": {
+   "repo": "axiom-latentshark",
+   "owner": "song-nguyet",
+   "read_only": true,
+   "claims": [],
+   "verified_results": {
+    "status": "NOT_RUN",
+    "reason": "no verification run performed by this integration module"
+   },
+   "fetched_at": "2026-12-30T12:55:19Z",
+   "commit_sha": "ec29a1bde223a1572a0e5159ba18c53b486a9739",
+   "snapshot_sha256": "d313c8dffa716daaa9dcb498ff810da2b9f17bb7861670af619bff4d869c8016",
+   "status": "PASS",
+   "reason": null,
+   "metadata": {
+    "default_branch": "main",
+    "pushed_at": "2026-12-27T11:00:56Z",
+    "size_kb": 538,
+    "language": "Rust",
+    "license": "MIT",
+    "archived": false,
+    "private": false
+   }
+  },
+  "universal-cognitive-bus": {
+   "repo": "universal-cognitive-bus",
+   "owner": "song-nguyet",
+   "read_only": true,
+   "claims": [],
+   "verified_results": {
+    "status": "NOT_RUN",
+    "reason": "no verification run performed by this integration module"
+   },
+   "fetched_at": "2026-12-30T12:55:20Z",
+   "commit_sha": "8c3b787bcd6a9e1f66174d4914314cee4d4d4fa4",
+   "snapshot_sha256": "eea7d9cbe51ba552e715062bb3d6d8a812690b72b35a06fceb8aeb62d5fb0f4a",
+   "status": "PASS",
+   "reason": null,
+   "metadata": {
+    "default_branch": "main",
+    "pushed_at": "2026-12-27T12:14:02Z",
+    "size_kb": 260,
+    "language": "Python",
+    "license": "MIT",
+    "archived": false,
+    "private": false
+   }
+  },
+  "quantum-fisher-neuralese": {
+   "repo": "quantum-fisher-neuralese",
+   "owner": "song-nguyet",
+   "read_only": true,
+   "claims": [],
+   "verified_results": {
+    "status": "NOT_RUN",
+    "reason": "no verification run performed by this integration module"
+   },
+   "fetched_at": "2026-12-30T12:55:20Z",
+   "commit_sha": "f52f5b157cc347343a1feabb4d8ace20a78bcbf6",
+   "snapshot_sha256": "c1cff294eb1803e3511654d02e31119552f55a4dd638e02f55fe1b80e97848fd",
+   "status": "PASS",
+   "reason": null,
+   "metadata": {
+    "default_branch": "main",
+    "pushed_at": "2026-12-29T11:40:59Z",
+    "size_kb": 230,
+    "language": "Rust",
+    "license": "MIT",
+    "archived": false,
+    "private": false
+   }
+  },
+  "yang-mills-rg-neuralese": {
+   "repo": "yang-mills-rg-neuralese",
+   "owner": "song-nguyet",
+   "read_only": true,
+   "claims": [],
+   "verified_results": {
+    "status": "NOT_RUN",
+    "reason": "no verification run performed by this integration module"
+   },
+   "fetched_at": "2026-12-30T12:55:22Z",
+   "commit_sha": "909a28747163932c61a4cfc17bf28f8d91887565",
+   "snapshot_sha256": "99d0a730f419530fa61edc16e3dfbf516d0f133e43c90c100d55bfc8a7d429ab",
+   "status": "PASS",
+   "reason": null,
+   "metadata": {
+    "default_branch": "main",
+    "pushed_at": "2026-12-29T11:41:10Z",
+    "size_kb": 208,
+    "language": "Rust",
+    "license": "MIT",
+    "archived": false,
+    "private": false
+   }
+  },
+  "ads-cft-neuralese": {
+   "repo": "ads-cft-neuralese",
+   "owner": "song-nguyet",
+   "read_only": true,
+   "claims": [],
+   "verified_results": {
+    "status": "NOT_RUN",
+    "reason": "no verification run performed by this integration module"
+   },
+   "fetched_at": "2026-12-30T12:55:23Z",
+   "commit_sha": "1e70b7733c61761ada97c94e51e9e9d0d1754cf3",
+   "snapshot_sha256": "d8f0d5c13ce0a2eb0332029f8a05c23259e37580c35fe973ba6d475151bacaef",
+   "status": "PASS",
+   "reason": null,
+   "metadata": {
+    "default_branch": "main",
+    "pushed_at": "2026-12-27T12:13:09Z",
+    "size_kb": 227,
+    "language": "Rust",
+    "license": "MIT",
+    "archived": false,
+    "private": false
+   }
+  },
+  "category-topos-neuralese": {
+   "repo": "category-topos-neuralese",
+   "owner": "song-nguyet",
+   "read_only": true,
+   "claims": [],
+   "verified_results": {
+    "status": "NOT_RUN",
+    "reason": "no verification run performed by this integration module"
+   },
+   "fetched_at": "2026-12-30T12:55:24Z",
+   "commit_sha": "0f7b36e5ef3eb5cbe8dfe6de289a2290d7538022",
+   "snapshot_sha256": "d43cbaad3177ee8ee5ae8d062443344a8f6f13c3e991262f79efddea31941be9",
+   "status": "PASS",
+   "reason": null,
+   "metadata": {
+    "default_branch": "main",
+    "pushed_at": "2026-12-29T11:41:16Z",
+    "size_kb": 154,
+    "language": "Rust",
+    "license": "MIT",
+    "archived": false,
+    "private": false
+   }
+  },
+  "jepa-neuralese": {
+   "repo": "jepa-neuralese",
+   "owner": "song-nguyet",
+   "read_only": true,
+   "claims": [],
+   "verified_results": {
+    "status": "NOT_RUN",
+    "reason": "no verification run performed by this integration module"
+   },
+   "fetched_at": "2026-12-30T12:55:25Z",
+   "commit_sha": "48c427101d109414efa7862269477456a4150c63",
+   "snapshot_sha256": "7580eb9ea9bee3b4475354d205baa2275b7ee004e00407834222fee5b201a058",
+   "status": "PASS",
+   "reason": null,
+   "metadata": {
+    "default_branch": "main",
+    "pushed_at": "2026-12-30T08:09:44Z",
+    "size_kb": 4086,
+    "language": "Rust",
+    "license": "MIT",
+    "archived": false,
+    "private": false
+   }
+  }
+ },
+ "pass": [
+  "holoneuralese",
+  "neuralese-sdk",
+  "jko-neuralese",
+  "neuralese-stego-sspj",
+  "neuralese-pocket-lab",
+  "sheaf-neuralese",
+  "koopman-neuralese",
+  "axiom-latentshark",
+  "universal-cognitive-bus",
+  "quantum-fisher-neuralese",
+  "yang-mills-rg-neuralese",
+  "ads-cft-neuralese",
+  "category-topos-neuralese",
+  "jepa-neuralese"
+ ],
+ "not_run": [],
+ "fetched_at": "2026-12-30T12:55:27Z"
+}
