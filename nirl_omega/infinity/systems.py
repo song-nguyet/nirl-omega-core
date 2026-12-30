@@ -72,12 +72,27 @@ def validate_evidence_constitution(record: dict) -> dict:
 
 
 class KnowledgeFabric:
-    """Graph + hashing-vector semantic search + duplicate/contradiction tracking."""
+    """Graph + hashing-vector semantic search + duplicate/contradiction tracking.
 
-    def __init__(self, dim: int = 128):
+    G0-4: pass ``db_path`` for durable SQLite persistence (versioning,
+    history, backup/restore, conflict resolution via DurableStore);
+    without it the fabric is in-memory only and loses state on restart.
+    """
+
+    def __init__(self, dim: int = 128, db_path=None):
         self.nodes: dict[str, dict] = {}
         self.edges: list[dict] = []
         self.dim = dim
+        self.store = None
+        if db_path is not None:
+            from ..durable import DurableStore
+            self.store = DurableStore(db_path)
+            for n in self.store.all_nodes():
+                self.nodes[n["node_id"]] = {
+                    "kind": n["kind"], "text": n["text"],
+                    "provenance": n["provenance"], "version": n["version"],
+                    "uncertainty": n["uncertainty"]}
+            self.edges = self.store.all_edges()
 
     def _vec(self, text: str) -> np.ndarray:
         v = np.zeros(self.dim)
@@ -91,13 +106,18 @@ class KnowledgeFabric:
             raise ValueError("provenance required")
         dup = [nid for nid, n in self.nodes.items()
                if float(self._vec(n["text"]) @ self._vec(text)) > 0.98]
+        version = 1
+        if self.store is not None:
+            version = self.store.upsert_node(node_id, kind, text, provenance)["version"]
         self.nodes[node_id] = {"kind": kind, "text": text, "provenance": provenance,
-                               "version": 1, "uncertainty": "unspecified"}
-        return {"node_id": node_id, "possible_duplicates": dup}
+                               "version": version, "uncertainty": "unspecified"}
+        return {"node_id": node_id, "possible_duplicates": dup, "version": version}
 
     def add_edge(self, src: str, dst: str, relation: str, provenance: str) -> None:
         if relation == "causes" and "design" not in provenance:
             raise ValueError("causes edge requires research design in provenance")
+        if self.store is not None:
+            self.store.add_edge(src, dst, relation, provenance)
         self.edges.append({"src": src, "dst": dst, "relation": relation,
                            "provenance": provenance})
 
@@ -116,14 +136,29 @@ class ScientificMemory:
                   "negative_result", "failed_experiment", "contradiction",
                   "open_question", "model_limitation", "reproducibility_record")
 
-    def __init__(self):
+    def __init__(self, db_path=None):
+        """G0-4: db_path enables durable SQLite persistence; default is
+        in-memory only (state lost on restart, labelled as such)."""
         self.records: dict[str, dict] = {}
+        self.store = None
+        if db_path is not None:
+            from ..durable import DurableStore
+            self.store = DurableStore(db_path)
+            for m in self.store.all_memory():
+                self.records[m["record_id"]] = {
+                    "category": m["category"], "text": m["text"],
+                    "attribution": m["attribution"], "version": m["version"],
+                    "history": self.store.history("memory_record", m["record_id"])}
 
     def add(self, record_id: str, category: str, text: str, attribution: str) -> None:
         if category not in self.CATEGORIES:
             raise ValueError(f"unknown category {category}")
+        version = 1
+        if self.store is not None:
+            version = self.store.upsert_memory(
+                record_id, category, text, attribution)["version"]
         self.records[record_id] = {"category": category, "text": text,
-                                   "attribution": attribution, "version": 1,
+                                   "attribution": attribution, "version": version,
                                    "history": []}
 
     def promote_to_verified(self, record_id: str, evidence_ref: str, reviewer: str,
@@ -136,6 +171,11 @@ class ScientificMemory:
         r["history"].append({"from": r["category"], "evidence": evidence_ref,
                              "reviewer": reviewer})
         r["category"], r["version"] = "verified", r["version"] + 1
+        if self.store is not None:
+            stored = self.store.upsert_memory(
+                record_id, "verified", r["text"], r["attribution"],
+                expected_version=r["version"] - 1)
+            r["version"] = stored["version"]
         return {"status": "PROMOTED", "version": r["version"]}
 
     def search(self, term: str) -> list[str]:

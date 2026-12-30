@@ -1,0 +1,6 @@
+# Signing key + build outputs: never commit
+debug.keystore
+*.keystore
+build/
+*.apk
+*.idsig

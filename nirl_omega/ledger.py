@@ -1,48 +1,171 @@
-"""Evidence Ledger (V2 append-only interface: append/append_record only;
-no update/delete API exists by design — corrections are new records).
+"""Evidence Ledger: append-only JSONL, SHA-256 hash chain + Ed25519 signatures.
 
-Evidence Ledger: append-only JSONL with SHA-256 hash chaining + Ed25519 signatures.
+G0-3 strict signed mode (default): appending REQUIRES a signing seed.
+Unsigned records are possible only with the explicit ``allow_unsigned=True``
+test flag, and every such record is marked ``signing_mode="unsigned-test"``
+so it can never be mistaken for signed evidence. Verification in strict
+mode (default) rejects unsigned, badly-signed, edited, deleted, replaced
+or reordered records.
 
-IMPORTANT (spec 5.8): SHA-256 hash chaining alone does NOT prevent tampering if an
-attacker can rewrite the entire ledger and recompute hashes. That is why every record
-is also Ed25519-signed with a lab key kept outside the repo, and independent backups /
-external anchoring of the head hash are required for E4-grade evidence.
+IMPORTANT: hash chaining alone does NOT prevent tampering if an attacker
+can rewrite the entire ledger and recompute hashes. Defence in depth:
+(1) every record Ed25519-signed with a key kept outside the repo,
+(2) ``verify(expected_public_key=...)`` pins the signer identity,
+(3) signed checkpoints/anchors (head hash + record count) exported to an
+external anchor sink detect truncation / wholesale replacement even when
+the replacement chain is internally consistent. A local hash chain is
+tamper-evident, not tamper-proof.
 """
+from __future__ import annotations
+
 import hashlib
 import json
 import os
 import platform
+import secrets
+import stat
 import sys
 import time
 import uuid
 from pathlib import Path
+from typing import Protocol
 
 from . import ed25519
 
-REQUIRED_FIELDS = ["experiment_id","claim_id","repository","commit_sha","source_hash",
-    "environment","hardware","software_versions","dataset_hash","model_hash","command",
-    "random_seed","timestamp","raw_result","log_hash","evidence_level","status",
-    "reviewer","limitations"]
-STATUSES = {"PASS","FAIL","INCONCLUSIVE","NOT_RUN","NOT_TESTABLE_YET","INVALID_RUN"}  # V3 spec 5.1
-LEVELS = {"E0","E1","E2","E3","E4"}
+REQUIRED_FIELDS = ["experiment_id", "claim_id", "repository", "commit_sha", "source_hash",
+    "environment", "hardware", "software_versions", "dataset_hash", "model_hash", "command",
+    "random_seed", "timestamp", "raw_result", "log_hash", "evidence_level", "status",
+    "reviewer", "limitations"]
+STATUSES = {"PASS", "FAIL", "INCONCLUSIVE", "NOT_RUN", "NOT_TESTABLE_YET", "INVALID_RUN"}
+LEVELS = {"E0", "E1", "E2", "E3", "E4"}
+SEED_BYTES = 32
+
+
+class LedgerError(ValueError):
+    """Raised when strict-mode rules would be violated (fail closed)."""
+
 
 def canonical(obj) -> bytes:
-    return json.dumps(obj, sort_keys=True, separators=(",",":"), ensure_ascii=False).encode()
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+
 
 def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
 
 def environment_info():
     return {"platform": platform.platform(), "python": sys.version.split()[0],
             "machine": platform.machine(), "cpu_count": os.cpu_count()}
 
+
+# ---------------------------------------------------------------- key mgmt
+def generate_seed() -> bytes:
+    """New random 32-byte Ed25519 signing seed. Store outside the repo."""
+    return secrets.token_bytes(SEED_BYTES)
+
+
+def public_key_of(seed: bytes) -> bytes:
+    _validate_seed(seed)
+    return ed25519.keypair_from_seed(seed)[1]
+
+
+def key_fingerprint(public_key: bytes) -> str:
+    return sha256_hex(public_key)[:16]
+
+
+def _validate_seed(seed) -> None:
+    if not isinstance(seed, (bytes, bytearray)) or len(seed) != SEED_BYTES:
+        raise LedgerError(f"signing seed must be exactly {SEED_BYTES} bytes")
+
+
+def save_seed_file(path, seed: bytes, overwrite: bool = False) -> Path:
+    """Write seed hex to a 0600 file; refuses overwrite unless explicit."""
+    _validate_seed(seed)
+    p = Path(path)
+    if p.exists() and not overwrite:
+        raise LedgerError(f"seed file exists, refusing overwrite: {p}")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.write(fd, (bytes(seed).hex() + "\n").encode())
+    finally:
+        os.close(fd)
+    os.chmod(p, 0o600)
+    return p
+
+
+def load_seed_file(path, require_private: bool = True) -> bytes:
+    """Load seed hex; fail closed if the file is group/world-readable."""
+    p = Path(path)
+    if require_private and os.name == "posix":
+        mode = stat.S_IMODE(p.stat().st_mode)
+        if mode & 0o077:
+            raise LedgerError(
+                f"seed file {p} is group/world-accessible (mode {oct(mode)}); "
+                "chmod 600 it or pass require_private=False explicitly")
+    seed = bytes.fromhex(p.read_text().strip())
+    _validate_seed(seed)
+    return seed
+
+
+# ------------------------------------------------------- external anchoring
+class AnchorSink(Protocol):
+    """External anchoring interface: publish a signed checkpoint somewhere
+    the ledger writer cannot silently rewrite (other host, transparency
+    log, signed git tag, ...). Implementations must not be the ledger file
+    itself."""
+
+    def publish(self, checkpoint: dict) -> dict: ...
+    def fetch_latest(self) -> dict | None: ...
+
+
+class FileAnchorSink:
+    """Anchor sink writing checkpoints to a separate append-only JSONL file.
+
+    Honest scope: a file on the same host only helps if it is copied /
+    backed up externally; it is an interface implementation, not proof of
+    external anchoring by itself.
+    """
+
+    def __init__(self, path):
+        self.path = Path(path)
+
+    def publish(self, checkpoint: dict) -> dict:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.path.open("a") as fh:
+            fh.write(json.dumps(checkpoint, ensure_ascii=False) + "\n")
+        return checkpoint
+
+    def fetch_latest(self) -> dict | None:
+        if not self.path.exists():
+            return None
+        lines = [l for l in self.path.read_text().splitlines() if l.strip()]
+        return json.loads(lines[-1]) if lines else None
+
+
 class Ledger:
-    def __init__(self, path, signing_seed: bytes | None = None):
+    """Append-only evidence ledger.
+
+    strict=True (default): append requires ``signing_seed``; verify rejects
+    unsigned records. allow_unsigned=True is the explicit test-only escape
+    hatch and is incompatible with strict=True.
+    """
+
+    def __init__(self, path, signing_seed: bytes | None = None,
+                 strict: bool = True, allow_unsigned: bool = False):
+        if strict and allow_unsigned:
+            raise LedgerError("strict=True and allow_unsigned=True are incompatible; "
+                              "unsigned mode is an explicit non-strict test mode")
+        if signing_seed is not None:
+            _validate_seed(signing_seed)
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.seed = signing_seed
-        self.public_key = ed25519.keypair_from_seed(signing_seed)[1] if signing_seed else None
+        self.seed = bytes(signing_seed) if signing_seed else None
+        self.strict = strict
+        self.allow_unsigned = allow_unsigned
+        self.public_key = ed25519.keypair_from_seed(self.seed)[1] if self.seed else None
 
+    # ------------------------------------------------------------ reading
     def records(self):
         if not self.path.exists():
             return []
@@ -50,9 +173,20 @@ class Ledger:
 
     def head_hash(self):
         recs = self.records()
-        return recs[-1]["record_hash"] if recs else "0"*64
+        return recs[-1]["record_hash"] if recs else "0" * 64
 
+    def __len__(self):
+        return len(self.records())
+
+    def __iter__(self):
+        return iter(self.records())
+
+    # ------------------------------------------------------------ writing
     def append(self, record: dict) -> dict:
+        if self.seed is None and not self.allow_unsigned:
+            raise LedgerError(
+                "strict signed mode: signing_seed is required to append evidence; "
+                "pass allow_unsigned=True only in explicit tests")
         rec = dict(record)
         rec.setdefault("experiment_id", uuid.uuid4().hex[:16])
         rec.setdefault("timestamp", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
@@ -68,44 +202,123 @@ class Ledger:
         if rec["status"] == "PASS" and not rec.get("raw_result"):
             raise ValueError("PASS requires an actually-run raw_result (spec rule)")
         rec["prev_hash"] = self.head_hash()
-        body = {k: v for k, v in rec.items() if k not in ("record_hash","signature","public_key")}
+        rec["signing_mode"] = "strict-signed" if self.seed else "unsigned-test"
+        body = {k: v for k, v in rec.items()
+                if k not in ("record_hash", "signature", "public_key")}
         rec["record_hash"] = sha256_hex(canonical(body))
         if self.seed:
-            rec["signature"] = ed25519.sign(self.seed, bytes.fromhex(rec["record_hash"])).hex()
+            rec["signature"] = ed25519.sign(
+                self.seed, bytes.fromhex(rec["record_hash"])).hex()
             rec["public_key"] = self.public_key.hex() if self.public_key else None
+            rec["key_fingerprint"] = key_fingerprint(self.public_key)  # type: ignore[arg-type]
         with self.path.open("a") as fh:
             fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
         return rec
 
-    # --- V2 append-only interface aliases ---
     def append_record(self, record: dict) -> dict:
         return self.append(record)
 
-    def __len__(self):
-        return len(self.records())
-
-    def __iter__(self):
-        return iter(self.records())
-
-    def checkpoint(self) -> dict:
-        from .schema import make_checkpoint
-        return make_checkpoint(self)
-
-    def verify(self, expected_public_key: bytes | None = None) -> dict:
+    # ------------------------------------------------------- verification
+    def verify(self, expected_public_key: bytes | None = None,
+               trusted_public_keys: list[bytes] | None = None,
+               strict: bool | None = None) -> dict:
+        """Verify chain + signatures. Detects edited, deleted, replaced and
+        reordered records (prev_hash linkage), bad signatures, unexpected
+        signer keys, and (strict) unsigned records. Truncation of the tail
+        is detected by comparing against a signed checkpoint/anchor —
+        see verify_against_checkpoint()."""
+        strict = self.strict if strict is None else strict
+        trusted = set()
+        if expected_public_key:
+            trusted.add(bytes(expected_public_key))
+        for k in trusted_public_keys or []:
+            trusted.add(bytes(k))
         recs = self.records()
-        prev = "0"*64
+        prev = "0" * 64
         errors = []
         for i, rec in enumerate(recs):
             if rec.get("prev_hash") != prev:
-                errors.append(f"record {i}: prev_hash mismatch (chain broken)")
-            body = {k: v for k, v in rec.items() if k not in ("record_hash","signature","public_key")}
-            if sha256_hex(canonical(body)) != rec.get("record_hash"):
+                errors.append(f"record {i}: prev_hash mismatch (chain broken: "
+                              "record deleted, replaced or reordered)")
+            body = {k: v for k, v in rec.items()
+                    if k not in ("record_hash", "signature", "public_key",
+                                  "key_fingerprint")}
+            # Legacy records (pre-G0-3) have no signing_mode/key_fingerprint;
+            # their hash body excluded only record_hash/signature/public_key.
+            legacy_body = {k: v for k, v in rec.items()
+                           if k not in ("record_hash", "signature", "public_key")}
+            if sha256_hex(canonical(body)) != rec.get("record_hash") and \
+                    sha256_hex(canonical(legacy_body)) != rec.get("record_hash"):
                 errors.append(f"record {i}: record_hash mismatch (content altered)")
-            if rec.get("signature"):
-                pk = bytes.fromhex(rec["public_key"])
-                if expected_public_key and pk != expected_public_key:
-                    errors.append(f"record {i}: unexpected public key")
-                if not ed25519.verify(pk, bytes.fromhex(rec["record_hash"]), bytes.fromhex(rec["signature"])):
-                    errors.append(f"record {i}: signature invalid")
+            sig, pk_hex = rec.get("signature"), rec.get("public_key")
+            if strict and (not sig or not pk_hex):
+                errors.append(f"record {i}: unsigned record rejected in strict mode")
+            if rec.get("signing_mode") == "unsigned-test" and strict:
+                errors.append(f"record {i}: unsigned-test record rejected in strict mode")
+            if sig and pk_hex:
+                try:
+                    pk = bytes.fromhex(pk_hex)
+                    if trusted and pk not in trusted:
+                        errors.append(f"record {i}: unexpected public key "
+                                      f"(fingerprint {key_fingerprint(pk)})")
+                    if not ed25519.verify(pk, bytes.fromhex(rec["record_hash"]),
+                                          bytes.fromhex(sig)):
+                        errors.append(f"record {i}: signature invalid")
+                except (ValueError, KeyError) as exc:
+                    errors.append(f"record {i}: malformed signature/key ({exc})")
+            elif sig or pk_hex:
+                errors.append(f"record {i}: signature/public_key incomplete")
             prev = rec.get("record_hash", prev)
-        return {"records": len(recs), "valid": not errors, "errors": errors, "head_hash": prev}
+        return {"records": len(recs), "valid": not errors, "errors": errors,
+                "head_hash": prev, "strict": strict}
+
+    # ------------------------------------------------- checkpoint / anchor
+    def checkpoint(self) -> dict:
+        """Signed checkpoint over (head_hash, record_count). Publish it to
+        an external AnchorSink; later truncation/replacement of the ledger
+        is detectable against it."""
+        if self.seed is None and not self.allow_unsigned:
+            raise LedgerError("strict signed mode: signing_seed required for checkpoint")
+        recs = self.records()
+        cp = {"type": "nirl-ledger-checkpoint", "version": 1,
+              "head_hash": recs[-1]["record_hash"] if recs else "0" * 64,
+              "records": len(recs),
+              "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+              "signing_mode": "strict-signed" if self.seed else "unsigned-test"}
+        if self.seed:
+            cp["public_key"] = self.public_key.hex()  # type: ignore[union-attr]
+            cp["key_fingerprint"] = key_fingerprint(self.public_key)  # type: ignore[arg-type]
+            cp["signature"] = ed25519.sign(
+                self.seed, canonical({k: v for k, v in cp.items()
+                                      if k not in ("signature", "public_key",
+                                                   "key_fingerprint")})).hex()
+        return cp
+
+    def publish_anchor(self, sink: AnchorSink) -> dict:
+        return sink.publish(self.checkpoint())
+
+    def verify_against_checkpoint(self, checkpoint: dict,
+                                  expected_public_key: bytes | None = None) -> dict:
+        errors = []
+        sig, pk_hex = checkpoint.get("signature"), checkpoint.get("public_key")
+        if self.strict and (not sig or not pk_hex):
+            errors.append("checkpoint unsigned, rejected in strict mode")
+        if sig and pk_hex:
+            pk = bytes.fromhex(pk_hex)
+            if expected_public_key and pk != bytes(expected_public_key):
+                errors.append("checkpoint signer != expected public key")
+            body = {k: v for k, v in checkpoint.items()
+                    if k not in ("signature", "public_key", "key_fingerprint")}
+            if not ed25519.verify(pk, canonical(body), bytes.fromhex(sig)):
+                errors.append("checkpoint signature invalid")
+        recs = self.records()
+        head = recs[-1]["record_hash"] if recs else "0" * 64
+        if len(recs) < checkpoint.get("records", 0):
+            errors.append(f"ledger truncated: {len(recs)} records < "
+                          f"checkpoint {checkpoint.get('records')}")
+        elif checkpoint.get("records") and \
+                recs[checkpoint["records"] - 1]["record_hash"] != checkpoint["head_hash"]:
+            errors.append("ledger history replaced: record at checkpoint "
+                          "position does not match checkpoint head_hash")
+        return {"valid": not errors, "errors": errors, "records": len(recs),
+                "head_hash": head, "checkpoint_records": checkpoint.get("records")}

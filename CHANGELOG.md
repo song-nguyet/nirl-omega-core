@@ -1,5 +1,23 @@
 # Changelog
 
+## G0 closure — 2026-12-30
+- G0-3 Evidence Ledger strict signed mode (default): append requires signing
+  seed, unsigned only explicit test flag marked unsigned-test; tamper tests
+  for edited/deleted/replaced/reordered/truncated records; signed
+  checkpoints + AnchorSink external-anchoring interface; key management doc.
+- G0-5 Execution Gateway fail-closed: untrusted workloads (default) are
+  REFUSED without a real bubblewrap sandbox (user/mount/pid/ipc/uts/net
+  namespaces, uid nobody, ro system binds, writable cwd/tmp); trusted
+  process mode is explicit and labelled not-a-sandbox. Breaking: executing
+  first-party scripts without sandbox now needs trust_level="trusted".
+- G0-4 Durable Knowledge Fabric / Scientific Memory: SQLite DurableStore
+  (migrations, WAL, integrity, optimistic-concurrency conflicts, history,
+  backup/restore, export/import checksum) wired via db_path.
+- Android client APK source (org.nirl.omegacore, WebView, HTTPS/LAN-dev
+  rules, token only in app-private storage; debug keystore/APK not
+  committed). Physical-device test NOT_RUN.
+- PC validation script (scripts/pc_validation.py); VM PC-proxy PASS.
+
 ## v3.0.0-omega-infinity — 2026-12-30
 - NIRL Ω∞ layer (`nirl_omega/infinity/`): 15-layer architecture registry,
   60 logical institutes (6 divisions, 17 tested / 43 proposed), 12 research

@@ -132,3 +132,16 @@ commit SHA + manifest hash.
 Conclusion: G0 baseline is established and the two CI defects are fixed, but
 G0 is NOT yet PASS. G1 remains NOT_STARTED. Do not start G1 until the owner
 accepts the remaining conditions above or they are closed with evidence.
+
+## I. G0 closure update (2026-12-30, "Lam full")
+- G0-3 strict signed ledger: PASS (implemented + tamper tests).
+- G0-5 gateway fail-closed: PASS with bubblewrap sandbox probed on VM;
+  container/VM isolation NOT_RUN.
+- G0-4 durable fabric/memory: PASS (SQLite, conflict, backup/restore tests).
+- PC validation: PASS on VM as PC-proxy (fresh venv install, real API
+  server, auth checks, Android client logic vs real API); real PC NOT_RUN.
+- Android: APK org.nirl.omegacore built + logic tests 13/13 PASS;
+  Redmi K50 Pro physical device NOT_RUN (owner to install/test).
+- Independent reviewer / E4: NOT_RUN, cannot be self-created.
+- Final G0 approval: still BLOCKED on physical-device/real-PC validation
+  and independent reviewer. G1 remains NOT_STARTED.

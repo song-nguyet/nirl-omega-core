@@ -1,0 +1,11 @@
+{
+  "record": "G0 closure evidence summary (unsigned summary; test/CI outputs are the evidence)",
+  "date": "2026-12-30",
+  "g0_3_strict_ledger": {"status": "PASS", "tests": "tests/test_g0_ledger_gateway.py ledger cases"},
+  "g0_5_gateway_fail_closed": {"status": "PASS", "sandbox": "bubblewrap probed on VM: uid 65534, network connect_ex=101 (blocked), home not visible, cwd writable", "container_vm": "NOT_RUN (no docker/podman daemon)"},
+  "g0_4_durable_memory": {"status": "PASS", "tests": "tests/test_g0_durable.py"},
+  "pc_validation": {"status": "PASS (VM as PC-proxy)", "fresh_venv_install": "pip install -e .[dev] OK", "api": {"health": 200, "institutes_no_token": 401, "institutes_with_token": 200, "system_status": 200, "infinity_summary": 200}, "real_pc": "NOT_RUN"},
+  "android": {"apk_built": true, "package": "org.nirl.omegacore", "logic_tests": "13/13 PASS (node)", "android_logic_vs_real_api": "PASS (health 200, institutes 200 with token, 401 without)", "physical_device_redmi_k50_pro": "NOT_RUN"},
+  "independent_reviewer_e4": "NOT_RUN - cannot be self-created",
+  "g1": "NOT_STARTED"
+}

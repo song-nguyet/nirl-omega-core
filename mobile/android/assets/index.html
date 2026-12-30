@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NIRL Omega Core</title>
+<style>
+ body{font-family:system-ui,sans-serif;background:#0d1117;color:#e6edf3;margin:0;padding:14px}
+ h1{font-size:19px;margin:2px 0 2px} .sub{color:#8b949e;font-size:12px;margin-bottom:12px}
+ label{display:block;font-size:13px;margin:10px 0 4px;color:#c9d1d9}
+ input[type=text],input[type=password]{width:100%;box-sizing:border-box;padding:10px;
+  border-radius:8px;border:1px solid #30363d;background:#161b22;color:#e6edf3;font-size:14px}
+ .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+ button{padding:9px 13px;border-radius:8px;border:1px solid #30363d;background:#21262d;
+  color:#e6edf3;font-size:13px} button:active{background:#30363d}
+ button.primary{background:#1f6feb;border-color:#1f6feb;color:#fff}
+ .warn{background:#3d2e00;border:1px solid #9e6a03;border-radius:8px;padding:9px;
+  font-size:12.5px;margin-top:10px;display:none}
+ .note{color:#8b949e;font-size:12px;margin-top:8px;line-height:1.45}
+ #status{margin-top:12px;font-size:13px;white-space:pre-wrap}
+ .ok{color:#3fb950}.err{color:#f85149}
+ pre{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:10px;
+  overflow:auto;font-size:12px;max-height:55vh;white-space:pre-wrap;word-break:break-word}
+ .chk{display:flex;align-items:flex-start;gap:8px;margin-top:12px;font-size:13px}
+ .chk input{margin-top:2px;transform:scale(1.25)}
+</style></head><body>
+<h1>NIRL Omega Core</h1>
+<div class="sub">Research monitoring client · chỉ đọc (GET) · token không hardcode, chỉ lưu trong bộ nhớ riêng của app trên máy này</div>
+
+<label>API base URL (vd https://api.example.com hoặc http://192.168.1.10:8000 khi bật LAN dev)</label>
+<input id="base" type="text" inputmode="url" autocapitalize="off" autocomplete="off"
+       placeholder="https://…">
+<label>API token (Bearer — để trống nếu chỉ kiểm tra /health)</label>
+<input id="token" type="password" autocomplete="off" placeholder="NIRL_API_TOKEN của server">
+<div class="chk"><input id="lan" type="checkbox">
+ <span><b>LAN dev (HTTP)</b> — chỉ bật khi server chạy trên localhost/LAN/tailnet của bạn.
+ HTTP tới host public vẫn bị chặn. Tắt = bắt buộc HTTPS.</span></div>
+<div class="warn" id="lanwarn">⚠ Đang bật HTTP LAN dev: token gửi không mã hoá trên mạng nội bộ.
+ Chỉ dùng trên mạng bạn tin cậy; tắt ngay khi dùng server public (HTTPS).</div>
+
+<div class="row">
+ <button class="primary" id="save">Lưu cấu hình</button>
+ <button id="clear">Xoá token đã lưu</button>
+</div>
+<div class="row">
+ <button data-path="/api/v1/health">Health</button>
+ <button data-path="/api/v1/system/status">System status</button>
+ <button data-path="/api/v1/institutes">Institutes</button>
+ <button data-path="/api/v1/hypotheses">Hypotheses</button>
+ <button data-path="/api/v1/evidence">Evidence</button>
+ <button data-path="/api/v1/projects">Projects</button>
+ <button data-path="/api/v1/experiments">Experiments</button>
+ <button data-path="/api/v1/reviews">Reviews</button>
+ <button data-path="/api/v1/benchmarks">Benchmarks</button>
+ <button data-path="/api/v1/infinity/summary">Infinity summary</button>
+</div>
+<div id="status"></div>
+<pre id="out" style="display:none"></pre>
+<div class="note">Lưu ý thật: (1) Token lưu dạng plaintext trong storage riêng của app
+(WebView localStorage) — máy đã root/mất máy thì token lộ; hãy dùng token riêng cho điện thoại
+và thu hồi khi cần. (2) Server chưa cấu hình CORS thì fetch từ WebView có thể bị chặn;
+app tự fallback sang native bridge (cùng luật HTTPS/LAN). (3) Health là endpoint public;
+các endpoint còn lại trả 401 nếu server chưa đặt NIRL_API_TOKEN hoặc token sai.</div>
+
+<script src="logic.js"></script>
+<script>
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var KEY="nirl-omega-config-v1";
+function load(){try{var c=JSON.parse(localStorage.getItem(KEY)||"{}");
+  $("base").value=c.base||"";$("token").value=c.token||"";
+  $("lan").checked=!!c.allowLanHttp;}catch(e){} syncWarn();}
+function syncWarn(){$("lanwarn").style.display=$("lan").checked?"block":"none";}
+$("lan").addEventListener("change",syncWarn);
+$("save").onclick=function(){
+  var v=NIRL.validateBaseUrl($("base").value,$("lan").checked);
+  if(!v.ok){show(false,v.error);return;}
+  localStorage.setItem(KEY,JSON.stringify({base:v.base,
+    token:$("token").value.trim(),allowLanHttp:$("lan").checked}));
+  $("base").value=v.base;show(true,"Đã lưu cấu hình (chỉ trên máy này). Base: "+v.base);};
+$("clear").onclick=function(){var c={};try{c=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+  c.token="";localStorage.setItem(KEY,JSON.stringify(c));$("token").value="";
+  show(true,"Đã xoá token đã lưu.");};
+function show(ok,msg,data){
+  $("status").innerHTML='<span class="'+(ok?"ok":"err")+'"></span>';
+  $("status").firstChild.textContent=msg;
+  if(data!==undefined){$("out").style.display="block";
+    $("out").textContent=typeof data==="string"?data:JSON.stringify(data,null,1);}
+  else $("out").style.display="none";}
+document.querySelectorAll("button[data-path]").forEach(function(b){
+  b.onclick=async function(){
+    var path=b.getAttribute("data-path");
+    show(true,"Đang gọi GET "+path+" …");
+    var bridge=(typeof window.NirlBridge!=="undefined")?window.NirlBridge:null;
+    var r=await NIRL.apiGet({base:$("base").value,path:path,
+      token:$("token").value,allowLanHttp:$("lan").checked,bridge:bridge});
+    if(r.ok){var s=NIRL.summarize(r.data);
+      show(true,"✓ "+path+" · HTTP "+r.status+" · qua "+r.via+(s?" · "+s:""),r.data);}
+    else show(false,"✗ "+path+" · "+r.error+" (qua "+r.via+")",r.data||undefined);
+  };});
+load();
+</script></body></html>

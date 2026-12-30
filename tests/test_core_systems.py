@@ -191,7 +191,8 @@ def test_gateway_dry_run_default_does_not_execute(tmp_path):
 def test_gateway_local_cpu_real_execution(tmp_path):
     script = _script(tmp_path, "hello.py", "print('hello-gateway')\n")
     result = ExecutionGateway().execute(WorkloadRequest(
-        argv=[sys.executable, script], dry_run=False, purpose="smoke"))
+        argv=[sys.executable, script], dry_run=False, purpose="smoke",
+        trust_level="trusted"))
     assert result.status == "COMPLETED" and result.executed
     assert result.exit_code == 0 and "hello-gateway" in result.stdout
     assert result.provenance["workload_id"].startswith("wl-")
@@ -217,7 +218,7 @@ def test_gateway_strips_credentials_from_env(tmp_path, monkeypatch):
     script = _script(tmp_path, "env.py",
                      "import os\nprint(sorted(os.environ))\n")
     result = ExecutionGateway().execute(WorkloadRequest(
-        argv=[sys.executable, script], dry_run=False,
+        argv=[sys.executable, script], dry_run=False, trust_level="trusted",
         env={"EXTRA_SECRET": "nope", "PATH": os.environ.get("PATH", "")}))
     assert result.status == "COMPLETED"
     assert "MY_API_KEY" not in result.stdout
@@ -232,11 +233,13 @@ def test_gateway_timeout_and_cancellation(tmp_path):
     gateway = ExecutionGateway()
     started = time.monotonic()
     result = gateway.execute(WorkloadRequest(
-        argv=[sys.executable, script], dry_run=False, timeout_seconds=0.5))
+        argv=[sys.executable, script], dry_run=False, timeout_seconds=0.5,
+        trust_level="trusted"))
     assert result.status == "TIMEOUT" and time.monotonic() - started < 10
 
     handle = gateway.start(WorkloadRequest(
-        argv=[sys.executable, script], dry_run=False, timeout_seconds=30))
+        argv=[sys.executable, script], dry_run=False, timeout_seconds=30,
+        trust_level="trusted"))
     handle.cancel()
     assert handle.wait().status == "CANCELLED"
 
