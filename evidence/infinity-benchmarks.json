@@ -1,0 +1,63 @@
+{
+  "kind": "synthetic benchmark, labelled; not scientific discovery",
+  "registries": {
+    "layers": 15,
+    "institutes": 60,
+    "divisions": 6,
+    "scales": 12,
+    "foundations": 10,
+    "ecosystem_repos_listed": 22,
+    "institutes_tested": 17,
+    "institutes_proposed": 43
+  },
+  "benchmarks": [
+    {
+      "name": "discovery_10k",
+      "reps": 200,
+      "seconds": 0.035000152000009166,
+      "ops_per_second": 5714.26089806546,
+      "sample_result": "{'largest_gap': 0.7407017596500531, 'gap_after': -4.389114584864837, 'median_gap': 0.00026473262043053003, 'provenance': {'engine': 'discovery', 'seed': 0, 'input_kind': 'synthetic (labelled)', 'certi"
+    },
+    {
+      "name": "anomaly_10k",
+      "reps": 200,
+      "seconds": 0.011926594000016166,
+      "ops_per_second": 16769.24694508163,
+      "sample_result": "{'anomaly_indices': [846, 949, 1915, 2275, 2863, 3141, 3304, 4141, 4222, 4319, 4566, 4636, 4791, 5246, 5627, 5711, 5723, 5759, 5949, 6273, 6848, 7138, 7536, 8091, 8617, 9047, 9117, 9208, 9249, 9761, 9"
+    },
+    {
+      "name": "fabric_search_200_nodes",
+      "reps": 200,
+      "seconds": 0.7093399290000093,
+      "ops_per_second": 281.9522655124598,
+      "sample_result": "[{'node_id': 'n46', 'score': 0.7499999999999998}, {'node_id': 'n45', 'score': 0.7499999999999998}, {'node_id': 'n189', 'score': 0.7499999999999998}, {'node_id': 'n116', 'score': 0.7499999999999998}, {"
+    },
+    {
+      "name": "workflow_create",
+      "reps": 200,
+      "seconds": 0.0022526230000039504,
+      "ops_per_second": 88785.38486007169,
+      "sample_result": "PRJ-aed26b30a395"
+    },
+    {
+      "name": "simulation_1000_steps",
+      "reps": 200,
+      "seconds": 0.043408360999990236,
+      "ops_per_second": 4607.407314919008,
+      "sample_result": "{'kind': 'SIMULATION', 'lyapunov_estimate': 0.48347326956734055, 'final_x': 0.8356291676343125, 'provenance': {'engine': 'simulation', 'seed': 0, 'input_kind': 'synthetic (labelled)', 'certifies_disco"
+    },
+    {
+      "name": "meta_research",
+      "reps": 2000,
+      "seconds": 0.030865911999995888,
+      "ops_per_second": 64796.40063770889,
+      "sample_result": "{'pooled_effect': 0.4666666666666667, 'pooled_se': 0.06666666666666668, 'heterogeneity_Q': 0.9999999999999994, 'df': 2, 'provenance': {'engine': 'meta', 'seed': 0, 'input_kind': 'synthetic (labelled)'"
+    }
+  ],
+  "engine_checks": {
+    "causal_refusal_without_design": "REFUSED",
+    "math_proof_is_zero": true,
+    "simulation_lyapunov": 0.49273832562213704,
+    "experiment_design_n": 63
+  }
+}
