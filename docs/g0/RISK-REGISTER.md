@@ -5,7 +5,7 @@ mitigated without evidence.
 
 ## P0 — Security & evidence integrity
 
-### R-01 Evidence Ledger allows signing_seed=None — OPEN
+### R-01 Evidence Ledger allows signing_seed=None — MITIGATED (G0-3, 2026-12-30)
 Unsigned records can be produced outside an explicit test mode.
 Impact: evidence that looks signed-chain-valid but has no signer.
 Mitigation: G0-3 strict signed mode, fail closed, unsigned only via explicit
@@ -13,7 +13,7 @@ test flag and marked unsigned; tamper tests (missing key, bad signature,
 edited/deleted/replaced record); key management + external anchoring
 procedure. Owner: Core. Gate: before any E3/E4 claim.
 
-### R-02 Execution Gateway is not a complete sandbox — OPEN
+### R-02 Execution Gateway is not a complete sandbox — MITIGATED-PARTIAL (G0-5, 2026-12-30)
 Filesystem access depends on OS user; `network_allowed=False` is provenance
 metadata, not enforced isolation. Impact: untrusted workload escape, data
 exfiltration, resource exhaustion.
@@ -32,7 +32,7 @@ reviewer; invite external reviewer before G6/G11.
 
 ## P1 — Correctness, durability, governance
 
-### R-04 Knowledge Fabric / Scientific Memory partly in-memory — OPEN
+### R-04 Knowledge Fabric / Scientific Memory partly in-memory — MITIGATED (G0-4, 2026-12-30)
 Restart loses state; no durable versioning/backup/history.
 Mitigation: G0-4 persistent SQLite + migrations, versioning, provenance,
 backup/restore tests, conflict rules.
@@ -72,3 +72,19 @@ compromise = full repo control. Mitigation: owner to create a narrower
 classic token (repo+workflow) and delete the over-scoped one; value only
 in Secure Vault, never in chat/files. (Pre-existing user task, re-recorded
 here; not done by the agent.)
+
+## G0 closure update (2026-12-30)
+- R-01 MITIGATED: strict signed mode default, unsigned only explicit test
+  flag marked unsigned-test, tamper tests (missing key, bad signature,
+  edited/deleted/replaced/reordered, truncation vs signed checkpoint),
+  key management + AnchorSink interface (KEY-MANAGEMENT.md). Real external
+  anchor service NOT_RUN.
+- R-02 MITIGATED-PARTIAL: fail-closed default (untrusted workloads REFUSED
+  without bubblewrap sandbox; sandbox probed: uid nobody, netns removed,
+  ro system binds, writable cwd/tmp only). Container/VM boundary NOT_RUN
+  (no Docker daemon); bubblewrap shares host kernel - not a VM.
+- R-04 MITIGATED: DurableStore SQLite (migrations, WAL, integrity_check,
+  optimistic-concurrency conflicts, history, backup/restore, export/import
+  checksum); KnowledgeFabric/ScientificMemory persist with db_path.
+- R-03/R-09 remain OPEN: independent reviewer/E4 NOT_RUN; Android physical
+  device + real PC NOT_RUN (VM PC-proxy validation PASS, APK built).

@@ -14,13 +14,20 @@ Safety model (read this before trusting it):
 - Resource limits: a wall-clock timeout always applies; POSIX rlimits
   (CPU seconds, address space, file size, open files) are applied when
   requested and available.
-- Network restriction is a recorded flag, NOT an enforced control: this
-  gateway cannot block network syscalls. ``network_allowed=False`` is
-  written into provenance so violations are auditable, nothing more.
-- Process isolation here is NOT a complete sandbox. The child runs as the
-  same OS user with the same filesystem access. Do not run untrusted code
-  through this gateway and call it sandboxed; use a real sandbox (container,
-  VM, seccomp/landlock policy) for that.
+- G0-5 fail-closed isolation: workloads are ``trust_level="untrusted"`` by
+  default. Executing an untrusted workload REQUIRES a real sandbox
+  (bubblewrap user+mount+pid+ipc+uts namespaces, uid/gid mapped to nobody,
+  read-only system binds, writable cwd/tmp only, network namespace removed
+  unless ``network_allowed=True``). If no sandbox is available the gateway
+  REFUSES to execute (status REFUSED) instead of running unsandboxed.
+- ``trust_level="trusted"`` is the explicit acknowledgement for first-party
+  code: it may run with process isolation only (same OS user/filesystem,
+  network restriction recorded not enforced) when no sandbox exists. When
+  a sandbox IS available it is used for trusted workloads too
+  (``isolation_mode="auto"``), so ``network_allowed=False`` is then really
+  enforced by network-namespace removal.
+- Process isolation alone is NOT a complete sandbox and is never labelled
+  as one in provenance.
 - Backends that do not exist here (gpu / cloud / hpc / quantum_simulator)
   return ``NOT_RUN`` honestly. They never fabricate output.
 """
@@ -59,6 +66,10 @@ _CREDENTIAL_PATTERN = re.compile(
 ISOLATION_NOTE = ("process isolation only (argv allowlist, sanitized env, "
                   "rlimits, timeout); NOT a complete sandbox: same OS user, "
                   "same filesystem, network restriction recorded not enforced")
+SANDBOX_NOTE = ("bubblewrap sandbox: user/mount/pid/ipc/uts namespaces, "
+                "uid/gid=nobody, read-only system binds, writable cwd+tmp "
+                "only, network namespace removed unless allowed; still "
+                "shares the host kernel (not a VM/container boundary)")
 
 
 def _now() -> str:
@@ -77,11 +88,16 @@ class WorkloadRequest:
     cpu_seconds_limit: int | None = None
     memory_limit_mb: int | None = None
     purpose: str = ""
+    # G0-5 fail-closed: untrusted is the default; executing untrusted code
+    # requires a real sandbox or the gateway refuses.
+    trust_level: str = "untrusted"  # untrusted | trusted
+    isolation_mode: str = "auto"  # auto | sandbox | process
+    require_isolation: bool = False
 
 
 @dataclass
 class ExecutionResult:
-    status: str  # DRY_RUN | COMPLETED | FAILED | TIMEOUT | CANCELLED | NOT_RUN
+    status: str  # DRY_RUN | COMPLETED | FAILED | TIMEOUT | CANCELLED | NOT_RUN | REFUSED
     executed: bool
     exit_code: int | None
     stdout: str
@@ -215,7 +231,10 @@ class ExecutionGateway:
             "cpu_seconds_limit": request.cpu_seconds_limit,
             "memory_limit_mb": request.memory_limit_mb,
             "network_allowed": request.network_allowed,
-            "network_enforcement": "recorded only; not enforced by this gateway",
+            "network_enforcement": "pending isolation decision",
+            "trust_level": request.trust_level,
+            "isolation_mode": request.isolation_mode,
+            "require_isolation": request.require_isolation,
             "env_keys_kept": None,  # filled by caller
             "env_keys_stripped": stripped_env,
             "isolation": ISOLATION_NOTE,
@@ -242,6 +261,100 @@ class ExecutionGateway:
 
         return apply_limits
 
+
+    # -- sandbox (G0-5) ----------------------------------------------------
+    _sandbox_probe_cache: bool | None = None
+
+    @classmethod
+    def sandbox_available(cls) -> bool:
+        """Probe bubblewrap once: user+net namespace creation must work."""
+        if cls._sandbox_probe_cache is not None:
+            return cls._sandbox_probe_cache
+        ok = False
+        bwrap = shutil.which("bwrap")
+        if bwrap:
+            try:
+                cmd = [bwrap, "--unshare-user", "--uid", "65534", "--gid", "65534",
+                       "--unshare-net", "--unshare-pid", "--ro-bind", "/usr", "/usr",
+                       "--ro-bind-try", "/lib", "/lib",
+                       "--ro-bind-try", "/lib64", "/lib64",
+                       "--ro-bind-try", "/bin", "/bin", "--dev", "/dev",
+                       "--tmpfs", "/tmp", "--die-with-parent"]  # nosec B108
+                exe = os.path.realpath(sys.executable)
+                if not exe.startswith(("/usr/", "/bin/")):
+                    parent = os.path.dirname(exe)
+                    root = os.path.dirname(parent) if os.path.basename(parent) == "bin" else parent
+                    cmd += ["--ro-bind", root, root]
+                cmd += [exe, "-c", "pass"]
+                r = subprocess.run(cmd, check=False, capture_output=True, timeout=15)
+                ok = r.returncode == 0
+            except (OSError, subprocess.TimeoutExpired):
+                ok = False
+        cls._sandbox_probe_cache = ok
+        return ok
+
+    @classmethod
+    def isolation_capabilities(cls) -> dict:
+        """Honest capability report; never claims what was not probed."""
+        return {
+            "bubblewrap": shutil.which("bwrap"),
+            "sandbox_probed_ok": cls.sandbox_available(),
+            "docker": shutil.which("docker"),
+            "podman": shutil.which("podman"),
+            "unshare": shutil.which("unshare"),
+            "rlimits": resource is not None,
+            "euid": os.geteuid() if hasattr(os, "geteuid") else None,
+            "note": "container/VM isolation NOT_RUN unless docker/podman "
+                    "daemon verified; bubblewrap shares host kernel",
+        }
+
+    def _sandbox_argv(self, request: WorkloadRequest, argv: list[str],
+                      env: dict) -> list[str]:
+        bwrap = shutil.which("bwrap")
+        assert bwrap  # caller probed availability
+        cmd = [bwrap, "--unshare-user", "--uid", "65534", "--gid", "65534",
+               "--unshare-ipc", "--unshare-uts", "--unshare-pid",
+               "--die-with-parent", "--new-session", "--clearenv"]
+        if not request.network_allowed:
+            cmd.append("--unshare-net")
+        for key, value in sorted(env.items()):
+            cmd += ["--setenv", key, value]
+        for src in ("/usr", "/lib", "/lib64", "/bin", "/sbin"):
+            if os.path.isdir(src):
+                cmd += ["--ro-bind-try", src, src]
+        if request.network_allowed:
+            for src in ("/etc/ssl", "/etc/resolv.conf", "/etc/hosts",
+                        "/etc/nsswitch.conf"):
+                if os.path.exists(src):
+                    cmd += ["--ro-bind-try", src, src]
+        cmd += ["--dev", "/dev", "--tmpfs", "/tmp"]  # nosec B108
+        # Executable / script files outside the system binds: bind read-only
+        # at their real path so argv stays valid inside the sandbox.
+        bound: set[str] = set()
+        for arg in argv:
+            real = os.path.realpath(arg)
+            if os.path.isfile(real) and not real.startswith(
+                    ("/usr/", "/lib/", "/lib64/", "/bin/", "/sbin/")) \
+                    and real not in bound:
+                bound.add(real)
+                # Bind the containing tree for venv interpreters (lib next
+                # to bin) but only the file itself otherwise.
+                parent = os.path.dirname(real)
+                if os.path.basename(parent) == "bin" and os.path.isdir(
+                        os.path.join(os.path.dirname(parent), "lib")):
+                    root = os.path.dirname(parent)
+                    cmd += ["--ro-bind", root, root]
+                else:
+                    cmd += ["--ro-bind", real, real]
+        cwd = os.path.realpath(request.cwd) if request.cwd else "/tmp"  # nosec B108
+        if request.cwd:
+            cmd += ["--bind", cwd, cwd]
+        # Resolve argv[0] symlink (e.g. venv python -> /usr/bin/python3.12)
+        # so the executable path exists inside the sandbox binds.
+        exec_argv = [os.path.realpath(argv[0])] + list(argv[1:])
+        cmd += ["--chdir", cwd, "--"] + exec_argv
+        return cmd
+
     # -- execution ---------------------------------------------------------
     def start(self, request: WorkloadRequest) -> ExecutionHandle | ExecutionResult:
         """Validate and either start the workload or return a terminal
@@ -263,17 +376,59 @@ class ExecutionGateway:
                                          "available in this environment"})
             return ExecutionResult("NOT_RUN", False, None, "", "", provenance)
 
+        if request.trust_level not in ("untrusted", "trusted"):
+            raise ValueError("trust_level must be 'untrusted' or 'trusted'")
+        if request.isolation_mode not in ("auto", "sandbox", "process"):
+            raise ValueError("isolation_mode must be auto|sandbox|process")
+
         if request.dry_run:
             provenance.update({"status": "DRY_RUN", "finished_at": _now(),
                                "reason": "dry-run is the default; set "
                                          "dry_run=False to execute"})
             return ExecutionResult("DRY_RUN", False, None, "", "", provenance)
 
+        # G0-5 fail-closed isolation decision.
+        sandbox_ok = self.sandbox_available()
+        want_sandbox = (request.isolation_mode == "sandbox"
+                        or request.require_isolation
+                        or request.trust_level == "untrusted"
+                        or (request.isolation_mode == "auto" and sandbox_ok))
+        if request.isolation_mode == "process" and \
+                (request.require_isolation or request.trust_level == "untrusted"):
+            want_sandbox = True  # process mode cannot override fail-closed
+        if want_sandbox and not sandbox_ok:
+            provenance.update({
+                "status": "REFUSED", "finished_at": _now(),
+                "isolation": "none available",
+                "network_enforcement": "not executed",
+                "reason": "fail-closed: untrusted/require_isolation workload "
+                          "needs a real sandbox (bubblewrap user+net "
+                          "namespaces) which is unavailable here; refusing "
+                          "to execute unsandboxed. Set trust_level='trusted' "
+                          "only for first-party code."})
+            return ExecutionResult("REFUSED", False, None, "", "", provenance)
+
         started = time.monotonic()
-        proc = subprocess.Popen(
-            argv, shell=False, env=env, cwd=request.cwd,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-            preexec_fn=self._preexec(request))  # noqa: PLW1509 - deliberate boundary, failure recorded not hidden
+        if want_sandbox:
+            cmd = self._sandbox_argv(request, argv, env)
+            provenance.update({
+                "isolation": SANDBOX_NOTE,
+                "network_enforcement": ("enforced: network namespace removed"
+                                        if not request.network_allowed else
+                                        "network allowed by request (shared netns)")})
+            proc = subprocess.Popen(
+                cmd, shell=False, env={}, cwd=request.cwd,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                preexec_fn=self._preexec(request))  # noqa: PLW1509
+        else:
+            provenance.update({
+                "isolation": ISOLATION_NOTE,
+                "network_enforcement": "recorded only; NOT enforced "
+                                       "(trusted workload, no sandbox available)"})
+            proc = subprocess.Popen(
+                argv, shell=False, env=env, cwd=request.cwd,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                preexec_fn=self._preexec(request))  # noqa: PLW1509
         provenance["pid"] = proc.pid
         return ExecutionHandle(self, request, proc, provenance, started)
 
