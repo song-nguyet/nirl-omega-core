@@ -30,7 +30,7 @@ def main() -> int:
                         f"http://127.0.0.1:{PORT}/api/v1/health", timeout=2) as r:
                     results["health"] = r.status
                     break
-            except Exception:
+            except (urllib.error.URLError, OSError):
                 time.sleep(0.3)
 
         def get(path, token=None):
