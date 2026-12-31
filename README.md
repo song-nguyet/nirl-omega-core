@@ -61,7 +61,9 @@ pytest -q && ruff check . && mypy nirl_omega && bandit -r nirl_omega -ll
   ledger (local hash chain is not tamper-proof without anchoring).
 - External anchoring via `HttpAnchorSink` (HTTPS, bearer token, fail-closed;
   configured endpoint NOT_RUN until an operator provides one); CLI
-  `nirl-omega verify`, `nirl-omega engines`, and `nirl-omega anchor`.
+  `nirl-omega verify`, `nirl-omega engines`, `nirl-omega anchor`,
+  `bundle-export`, `bundle-verify`, `bundle-import`; signed versioned
+  evidence bundle (`nirl_omega.bundle`) + `POST /api/v1/bundles/verify`.
 
 ## Planned / NOT_RUN (honest)
 
@@ -73,15 +75,16 @@ quantum backends, external E4 reproduction.
 See `docs/ACCEPTANCE-V2-OMEGA-CORE.md` for per-item acceptance with
 test commands and actual results, and `docs/IMPLEMENTATION-REPORT.md`.
 
-## NIRL Ω∞ (v3.0.0+, current v3.3.0)
+## NIRL Ω∞ (v3.0.0+, current v3.4.0)
 15 layers, 60 logical institutes, 26 tested intelligence engines, 12 scales,
 22-step workflow, Evidence Constitution, Knowledge Fabric, Scientific Memory,
 Independent Science Network, governance risk gates, World Model v0
 (diagonal-Gaussian state tracker, not a predictive simulator) and
 Civilization Observatory v0 (descriptive longitudinal indicators). See
 `docs/OMEGA-INFINITY.md`, `docs/ACCEPTANCE-OMEGA-INFINITY.md`,
-`docs/EXPANSION-3.2.md` (engines/API/anchor/CLI) and
-`docs/WORLD-MODEL-OBSERVATORY.md`.
+`docs/EXPANSION-3.2.md` (engines/API/anchor/CLI),
+`docs/WORLD-MODEL-OBSERVATORY.md` and `docs/G1-EVIDENCE-BUNDLE.md`
+(versioned signed evidence bundle export/verify/import for Core<->Lab).
 No AGI/ASI/discovery claims; implemented/tested/verified/proposed separated.
 Note: top-level `agents/`, `adapters/`, `backend/`, `core/`, `institutes/`
 are mount-point placeholders (README + `__init__.py`); implementation lives

@@ -1,5 +1,21 @@
 # Changelog
 
+## v3.4.0 — 2026-12-31 (Signed evidence bundle — Core <-> Lab interface v1)
+- New `nirl_omega/bundle.py`: versioned JSONL evidence bundle with
+  schema_version 1.0, bundle_id, sequence, producer, evidence checksum,
+  prev_hash chain, canonical bundle_record_hash, Ed25519 signature and
+  key fingerprint per line. Unknown major schema versions, unsigned,
+  malformed, tampered, reordered, mixed-bundle records and untrusted
+  signers are rejected. Tail truncation still requires external anchoring.
+- `export_bundle`, `verify_bundle` (expected/trusted key pinning),
+  `write_bundle`/`read_bundle`, `import_bundle` (fail-closed, idempotent
+  skip by source_bundle_record_hash, strips source envelope fields and
+  preserves source_ledger_record_hash + bundle metadata).
+- CLI: `bundle-export`, `bundle-verify`, `bundle-import` (exit 1 on failure).
+- API: `POST /api/v1/bundles/verify` (bearer auth; optional public_key_hex pin).
+- Tests: +6 (119 passed, 1 skipped full suite). Docs:
+  `docs/G1-EVIDENCE-BUNDLE.md`; INTERFACE-CONTRACT v0.1 enforcement update.
+
 ## v3.3.0 — 2026-12-31 (World Model v0 + Civilization Observatory v0)
 - World Model v0 (`nirl_omega/infinity/world_model.py`): diagonal-Gaussian
   belief tracker (prior, linear transition with process noise, Gaussian

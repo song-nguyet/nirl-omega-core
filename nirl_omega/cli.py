@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 
 
 def main(argv=None) -> int:
@@ -27,6 +28,26 @@ def main(argv=None) -> int:
                           help="path to the 0600 Ed25519 signing seed file (outside repo)")
     anchor_p.add_argument("--url", required=True,
                           help="HTTPS anchor endpoint (loopback HTTP allowed for dev)")
+    be = sub.add_parser("bundle-export",
+                        help="export evidence ledger records as a signed bundle")
+    be.add_argument("--ledger", default="evidence/ledger/ledger.jsonl")
+    be.add_argument("--seed", required=True,
+                    help="path to the 0600 Ed25519 exporter seed file")
+    be.add_argument("--out", required=True, help="output JSONL bundle path")
+    be.add_argument("--producer", default="nirl-omega-core")
+    bv = sub.add_parser("bundle-verify",
+                        help="verify a signed evidence bundle")
+    bv.add_argument("--bundle", required=True)
+    bv.add_argument("--public-key", default=None,
+                    help="expected exporter public key (hex) to pin signer")
+    bi = sub.add_parser("bundle-import",
+                        help="verify a bundle and append it to a strict ledger")
+    bi.add_argument("--bundle", required=True)
+    bi.add_argument("--ledger", default="evidence/ledger/ledger.jsonl")
+    bi.add_argument("--seed", required=True,
+                    help="path to the 0600 Ed25519 signing seed of target ledger")
+    bi.add_argument("--public-key", default=None,
+                    help="expected exporter public key (hex) to pin signer")
     args = ap.parse_args(argv)
     if args.cmd == "run":
         from .runner import main as run_main
@@ -64,6 +85,48 @@ def main(argv=None) -> int:
             print(json.dumps({"status": "FAILED", "error": str(exc)}), file=sys.stderr)
             return 1
         print(json.dumps(checkpoint, indent=1, default=str))
+    elif args.cmd == "bundle-export":
+        from .bundle import export_bundle, write_bundle
+        from .ledger import Ledger, LedgerError, load_seed_file
+        try:
+            if not Path(args.ledger).is_file():
+                raise LedgerError(f"ledger file not found: {args.ledger}")
+            seed = load_seed_file(args.seed)
+            records = export_bundle(Ledger(args.ledger).records(), signing_seed=seed,
+                                    producer=args.producer)
+            out = write_bundle(args.out, records)
+        except (LedgerError, OSError, ValueError) as exc:
+            print(json.dumps({"status": "FAILED", "error": str(exc)}), file=sys.stderr)
+            return 1
+        print(json.dumps({"status": "EXPORTED", "bundle": str(out),
+                          "records": len(records),
+                          "bundle_id": records[0]["bundle_id"],
+                          "head_hash": records[-1]["bundle_record_hash"]}))
+    elif args.cmd == "bundle-verify":
+        from .bundle import read_bundle, verify_bundle
+        try:
+            records = read_bundle(args.bundle)
+            pk = bytes.fromhex(args.public_key) if args.public_key else None
+            result = verify_bundle(records, expected_public_key=pk)
+        except ValueError as exc:
+            print(json.dumps({"valid": False, "errors": [str(exc)]}), file=sys.stderr)
+            return 1
+        print(json.dumps(result, indent=1, default=str))
+        return 0 if result.get("valid") else 1
+    elif args.cmd == "bundle-import":
+        from .bundle import import_bundle, read_bundle
+        from .ledger import Ledger, LedgerError, load_seed_file
+        try:
+            seed = load_seed_file(args.seed)
+            ledger = Ledger(args.ledger, signing_seed=seed)
+            pk = bytes.fromhex(args.public_key) if args.public_key else None
+            records = read_bundle(args.bundle)
+            result = import_bundle(records, ledger, expected_public_key=pk)
+        except (LedgerError, OSError, ValueError) as exc:
+            print(json.dumps({"valid": False, "errors": [str(exc)]}), file=sys.stderr)
+            return 1
+        print(json.dumps(result, indent=1, default=str))
+        return 0 if result.get("valid") else 1
     return 0
 
 

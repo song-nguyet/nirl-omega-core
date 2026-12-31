@@ -4,6 +4,15 @@ Version: contract v0.1 (G0). Status: baseline definition; enforcement tests
 land with G1 (contracts) and G2 (evidence). Nothing here claims a running
 integration beyond what is marked implemented.
 
+**Implementation update (v3.4.0):** the versioned signed evidence bundle
+surface is implemented in `nirl_omega/bundle.py` (schema_version 1.0,
+JSONL envelope, evidence checksum, prev_hash chain, Ed25519 signature,
+trusted-key pinning), with `bundle-export` / `bundle-verify` /
+`bundle-import` CLI and `POST /api/v1/bundles/verify`. Idempotent import
+into strict target ledgers preserves provenance metadata. See
+`docs/G1-EVIDENCE-BUNDLE.md`. Cross-repo live execution between two
+deployed hosts is still NOT_RUN; tests cover local export/verify/import.
+
 ## Roles
 - **nirl-omega-core**: orchestration, agents, knowledge graph, policy,
   security, API, execution gateway, federation, institutes registry.

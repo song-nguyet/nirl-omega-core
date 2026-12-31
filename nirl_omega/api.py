@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field
 
 from . import __version__
 from .benchmarks import _BENCHMARKS, run_benchmarks
+from .bundle import verify_bundle
 from .database import Database, storage_adapters
 from .infinity import (
     ENGINE_META,
@@ -166,6 +167,11 @@ class ObservationIn(BaseModel):
     year: int = Field(ge=1, le=9999)
     value: float
     source: str = Field(min_length=1, max_length=1000)
+
+
+class BundleVerifyIn(BaseModel):
+    records: list[dict] = Field(min_length=1, max_length=1000)
+    public_key_hex: str | None = Field(default=None, max_length=128)
 
 
 def _json_safe(value):
@@ -592,6 +598,15 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
     @app.get(f"{API_PREFIX}/infinity/observatory/summary", dependencies=auth)
     def observatory_summary():
         return observatory.summary()
+
+    @app.post(f"{API_PREFIX}/bundles/verify", dependencies=auth)
+    def bundles_verify(body: BundleVerifyIn):
+        try:
+            pk = bytes.fromhex(body.public_key_hex) if body.public_key_hex else None
+        except ValueError as exc:
+            raise HTTPException(status_code=422,
+                                detail="public_key_hex is not valid hex") from exc
+        return verify_bundle(body.records, expected_public_key=pk)
 
     @app.get(f"{API_PREFIX}/ledger/verify", dependencies=auth)
     def ledger_verify():
