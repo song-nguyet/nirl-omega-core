@@ -1,5 +1,19 @@
 # Changelog
 
+## v3.5.0 — 2026-12-31 (Durable runtime state: workflows, world models, observatory)
+- DurableStore schema v2 adds `runtime_state` (namespace/item_id JSON payload,
+  version, updated_at) with optimistic concurrency + history rows; new
+  `save_state` / `get_state` / `all_state` methods.
+- Serialization roundtrips: `ResearchProject.to_dict/from_dict` (validates
+  step range + hash chain), `WorldModel.to_state/from_state` (validates
+  state consistency + hash chain), `CivilizationObservatory.to_state/from_state`.
+- API with `fabric_db_path` now reloads workflows, world models and the
+  observatory on startup and persists every mutation, so state survives
+  process restart alongside fabric/memory; without a db path state remains
+  explicitly in-memory.
+- Tests: +4 (123 passed, 1 skipped full suite). Docs:
+  `docs/DURABLE-RUNTIME.md`.
+
 ## v3.4.0 — 2026-12-31 (Signed evidence bundle — Core <-> Lab interface v1)
 - New `nirl_omega/bundle.py`: versioned JSONL evidence bundle with
   schema_version 1.0, bundle_id, sequence, producer, evidence checksum,

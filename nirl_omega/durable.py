@@ -21,7 +21,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 _MIGRATIONS = [(1, """
 CREATE TABLE IF NOT EXISTS fabric_nodes (
     node_id TEXT PRIMARY KEY, kind TEXT NOT NULL, text TEXT NOT NULL,
@@ -40,6 +40,12 @@ CREATE TABLE IF NOT EXISTS history (
     payload TEXT NOT NULL, actor TEXT DEFAULT '', created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_history_entity ON history(entity, entity_id);
 CREATE INDEX IF NOT EXISTS idx_edges_src ON fabric_edges(src);
+"""), (2, """
+CREATE TABLE IF NOT EXISTS runtime_state (
+    namespace TEXT NOT NULL, item_id TEXT NOT NULL, payload TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL,
+    PRIMARY KEY (namespace, item_id));
+CREATE INDEX IF NOT EXISTS idx_runtime_state_ns ON runtime_state(namespace);
 """)]
 
 
@@ -191,6 +197,63 @@ class DurableStore:
     def all_memory(self) -> list[dict]:
         return [dict(r) for r in self.conn.execute(
             "SELECT * FROM memory_records ORDER BY record_id")]
+
+    # -------------------------------------------------------- runtime state
+    def save_state(self, namespace: str, item_id: str, payload: dict,
+                   expected_version=None) -> dict:
+        """Generic versioned JSON state for runtime objects (workflows,
+        world models, observatory). Optimistic concurrency + history rows."""
+        if not namespace or not item_id:
+            raise ValueError("namespace and item_id required")
+        if not isinstance(payload, dict):
+            raise TypeError("payload must be a dict")
+        text = json.dumps(payload, sort_keys=True, ensure_ascii=False)
+        row = self.conn.execute(
+            "SELECT version FROM runtime_state WHERE namespace=? AND item_id=?",
+            (namespace, item_id)).fetchone()
+        if row is None:
+            if expected_version not in (None, 0):
+                raise ConflictError(f"state {namespace}:{item_id} does not exist "
+                                    f"but expected_version={expected_version}")
+            version = 1
+            self.conn.execute(
+                "INSERT INTO runtime_state VALUES (?,?,?,?,?)",
+                (namespace, item_id, text, version, _now()))
+            event = "created"
+        else:
+            current = row[0]
+            if expected_version is not None and expected_version != current:
+                raise ConflictError(
+                    f"state {namespace}:{item_id} at version {current}, caller "
+                    f"expected {expected_version}; re-read and retry")
+            version = current + 1
+            self.conn.execute(
+                "UPDATE runtime_state SET payload=?,version=?,updated_at=? "
+                "WHERE namespace=? AND item_id=?",
+                (text, version, _now(), namespace, item_id))
+            event = "updated"
+        self._history("runtime_state", f"{namespace}:{item_id}", version, event,
+                      {"payload": payload})
+        self.conn.commit()
+        return {"namespace": namespace, "item_id": item_id, "version": version}
+
+    def get_state(self, namespace: str, item_id: str) -> dict | None:
+        row = self.conn.execute(
+            "SELECT payload,version,updated_at FROM runtime_state "
+            "WHERE namespace=? AND item_id=?", (namespace, item_id)).fetchone()
+        if row is None:
+            return None
+        return {"namespace": namespace, "item_id": item_id,
+                "version": row[1], "payload": json.loads(row[0]),
+                "updated_at": row[2]}
+
+    def all_state(self, namespace: str) -> list[dict]:
+        rows = self.conn.execute(
+            "SELECT item_id,payload,version,updated_at FROM runtime_state "
+            "WHERE namespace=? ORDER BY item_id", (namespace,))
+        return [{"namespace": namespace, "item_id": r[0],
+                 "payload": json.loads(r[1]), "version": r[2],
+                 "updated_at": r[3]} for r in rows]
 
     # ------------------------------------------------------------- history
     def history(self, entity: str, entity_id: str) -> list[dict]:

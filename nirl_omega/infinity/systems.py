@@ -56,6 +56,25 @@ class ResearchProject:
         return all(v["prev"] == (self.versions[i - 1]["hash"] if i else "GENESIS")
                    for i, v in enumerate(self.versions))
 
+    def to_dict(self) -> dict:
+        return {"project_id": self.project_id, "title": self.title,
+                "proposer": self.proposer, "step_index": self.step_index,
+                "versions": [dict(v) for v in self.versions]}
+
+    @classmethod
+    def from_dict(cls, data: dict) -> ResearchProject:
+        obj = cls.__new__(cls)
+        obj.project_id = data["project_id"]
+        obj.title = data["title"]
+        obj.proposer = data["proposer"]
+        obj.step_index = int(data["step_index"])
+        if not 0 <= obj.step_index <= len(WORKFLOW_STEPS):
+            raise ValueError("stored workflow step_index out of range")
+        obj.versions = [dict(v) for v in data["versions"]]
+        if not obj.verify_history():
+            raise ValueError("stored workflow history hash chain invalid")
+        return obj
+
 
 EVIDENCE_FIELDS = [
     "research_id", "claim_id", "hypothesis", "data_source", "data_checksum", "data_version",

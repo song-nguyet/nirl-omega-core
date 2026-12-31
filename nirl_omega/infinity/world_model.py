@@ -146,3 +146,23 @@ class WorldModel:
             "note": ("diagonal Gaussian belief tracker; linear transitions; "
                      "no cross-correlation; not a predictive world simulator"),
         }
+
+    # ------------------------------------------------------------ persistence
+    def to_state(self) -> dict:
+        return {"model_id": self.model_id, "name": self.name,
+                "mean": dict(self.mean), "var": dict(self.var),
+                "history": [dict(e) for e in self._history]}
+
+    @classmethod
+    def from_state(cls, data: dict) -> WorldModel:
+        obj = cls.__new__(cls)
+        obj.model_id = data["model_id"]
+        obj.name = data["name"]
+        obj.mean = {k: float(v) for k, v in data["mean"].items()}
+        obj.var = {k: float(v) for k, v in data["var"].items()}
+        if set(obj.mean) != set(obj.var):
+            raise ValueError("stored world model mean/var states mismatch")
+        obj._history = [dict(e) for e in data.get("history", [])]
+        if not obj.verify_history():
+            raise ValueError("stored world model history hash chain invalid")
+        return obj

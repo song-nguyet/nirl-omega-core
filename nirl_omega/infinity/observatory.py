@@ -112,3 +112,31 @@ class CivilizationObservatory:
                 "first_year": min(years) if years else None,
                 "last_year": max(years) if years else None,
                 "note": "descriptive observatory; operator-supplied series only"}
+
+    # ------------------------------------------------------------ persistence
+    def to_state(self) -> dict:
+        return {
+            "indicators": {k: dict(v) for k, v in self.indicators.items()},
+            "observations": {
+                k: {str(y): dict(rec) for y, rec in m.items()}
+                for k, m in self._observations.items()},
+        }
+
+    @classmethod
+    def from_state(cls, data: dict) -> CivilizationObservatory:
+        obj = cls()
+        indicators = data.get("indicators", {})
+        if not isinstance(indicators, dict):
+            raise TypeError("stored observatory indicators invalid")
+        for k, ind in indicators.items():
+            if not isinstance(ind, dict) or not ind.get("provenance"):
+                raise ValueError("stored observatory indicator invalid")
+            obj.indicators[k] = dict(ind)
+            obj._observations[k] = {}
+        observations = data.get("observations", {})
+        for k, year_map in observations.items():
+            if k not in obj.indicators:
+                raise ValueError("stored observations reference unknown indicator")
+            for year, rec in year_map.items():
+                obj._observations[k][int(year)] = dict(rec)
+        return obj

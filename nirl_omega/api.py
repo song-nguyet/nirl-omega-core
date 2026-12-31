@@ -10,8 +10,11 @@ Auth contract (explicit):
   (single-process only; distributed limiting is NOT_RUN).
 - Data: institutes are the real registry (nirl_omega.institutes);
   projects/hypotheses/experiments/evidence/reviews are CRUD on SQLite
-  (nirl_omega.database). agents/datasets/models have no runtime registry
-  yet and honestly return empty + NOT_RUN instead of fabricated entries.
+  (nirl_omega.database). With fabric_db_path set, knowledge fabric,
+  scientific memory, workflows, world models and the observatory persist
+  in SQLite across restarts; without it runtime state is in-memory only.
+  agents/datasets/models have no runtime registry yet and honestly return
+  empty + NOT_RUN instead of fabricated entries.
 - Errors are generic JSON; stack traces/internals are never leaked.
 """
 from __future__ import annotations
@@ -207,9 +210,25 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
     hits: dict[str, deque] = defaultdict(deque)
     fabric = KnowledgeFabric(db_path=fabric_db_path) if fabric_db_path else KnowledgeFabric()
     memory = ScientificMemory(db_path=fabric_db_path) if fabric_db_path else ScientificMemory()
+    state_store = fabric.store if fabric_db_path else None
     workflows: dict[str, ResearchProject] = {}
     world_models: dict[str, WorldModel] = {}
     observatory = CivilizationObservatory()
+    if state_store is not None:
+        for row in state_store.all_state("workflow"):
+            project = ResearchProject.from_dict(row["payload"])
+            workflows[project.project_id] = project
+        for row in state_store.all_state("world_model"):
+            wm = WorldModel.from_state(row["payload"])
+            world_models[wm.model_id] = wm
+        obs_rows = state_store.all_state("observatory")
+        if obs_rows:
+            observatory = CivilizationObservatory.from_state(obs_rows[-1]["payload"])
+
+    def persist_state(namespace: str, item_id: str, payload: dict) -> None:
+        if state_store is not None:
+            state_store.save_state(namespace, item_id, payload)
+
     resolved_ledger = (Path(ledger_path) if ledger_path
                        else Path(os.environ.get("NIRL_LEDGER_PATH",
                                                 "evidence/ledger/ledger.jsonl")))
@@ -410,6 +429,7 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
                         role: str = Depends(require_role("create_experiment"))):
         project = ResearchProject(body.title, body.proposer)
         workflows[project.project_id] = project
+        persist_state("workflow", project.project_id, project.to_dict())
         return {"project_id": project.project_id, "title": project.title,
                 "proposer": project.proposer, "step_index": project.step_index,
                 "next_step": WORKFLOW_STEPS[project.step_index],
@@ -439,6 +459,7 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
             step = project.advance(note=body.note)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
+        persist_state("workflow", project.project_id, project.to_dict())
         nxt = (WORKFLOW_STEPS[project.step_index]
                if project.step_index < len(WORKFLOW_STEPS) else None)
         return {"project_id": project.project_id, "step": step,
@@ -524,6 +545,7 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
         except (KeyError, TypeError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc))
         world_models[wm.model_id] = wm
+        persist_state("world_model", wm.model_id, wm.to_state())
         return wm.snapshot()
 
     @app.get(f"{API_PREFIX}/infinity/world-model/{{model_id}}", dependencies=auth)
@@ -544,6 +566,7 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
             wm.predict(body.transition, body.process_noise, provenance=body.provenance)
         except (TypeError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc))
+        persist_state("world_model", wm.model_id, wm.to_state())
         return wm.snapshot()
 
     @app.post(f"{API_PREFIX}/infinity/world-model/{{model_id}}/observe",
@@ -558,6 +581,7 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
                        provenance=body.provenance)
         except (TypeError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc))
+        persist_state("world_model", wm.model_id, wm.to_state())
         return wm.snapshot()
 
     @app.post(f"{API_PREFIX}/infinity/observatory/indicators",
@@ -565,22 +589,26 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
     def add_observatory_indicator(body: IndicatorIn,
                                   role: str = Depends(require_role("create_experiment"))):
         try:
-            return observatory.add_indicator(body.indicator_id, body.name,
-                                             body.unit, body.provenance)
+            result = observatory.add_indicator(body.indicator_id, body.name,
+                                               body.unit, body.provenance)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
+        persist_state("observatory", "main", observatory.to_state())
+        return result
 
     @app.post(f"{API_PREFIX}/infinity/observatory/indicators/{{indicator_id}}/observations",
               status_code=201, dependencies=auth)
     def add_observatory_observation(indicator_id: str, body: ObservationIn,
                                     role: str = Depends(require_role("create_experiment"))):
         try:
-            return observatory.record(indicator_id, body.year, body.value,
-                                      body.source)
+            result = observatory.record(indicator_id, body.year, body.value,
+                                        body.source)
         except KeyError:
             raise HTTPException(status_code=404, detail="indicator not found")
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
+        persist_state("observatory", "main", observatory.to_state())
+        return result
 
     @app.get(f"{API_PREFIX}/infinity/observatory/indicators/{{indicator_id}}",
              dependencies=auth)
