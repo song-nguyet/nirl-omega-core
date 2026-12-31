@@ -63,6 +63,9 @@ def main(argv=None) -> int:
     rep.add_argument("--ledger", default="evidence/ledger/ledger.jsonl")
     rep.add_argument("--db", default=None, help="optional SQLite runtime/fabric db path")
     rep.add_argument("--out", default=None, help="write Markdown report to this path")
+    i60 = sub.add_parser("institutes60",
+                         help="list 60 logical institute protocol scaffolds")
+    i60.add_argument("--id", default=None, help="one institute id, e.g. INST-01")
     pl = sub.add_parser("pipeline", help="run end-to-end research pipeline v1")
     pl.add_argument("--title", required=True)
     pl.add_argument("--proposer", required=True)
@@ -159,6 +162,22 @@ def main(argv=None) -> int:
             print(json.dumps({"status": "FAILED", "error": str(exc)}), file=sys.stderr)
             return 1
         print(json.dumps(out, indent=1, default=str))
+    elif args.cmd == "institutes60":
+        from .infinity.protocols import PROTOCOLS, get_protocol, verify_protocols
+        if args.id:
+            try:
+                print(json.dumps(get_protocol(args.id), indent=1, default=str))
+            except KeyError as exc:
+                print(json.dumps({"status": "NOT_FOUND", "error": str(exc)}),
+                      file=sys.stderr)
+                return 1
+        else:
+            summary = [{"institute_id": p["institute_id"], "name": p["name"],
+                        "division": p["division"], "status": p["status"],
+                        "risk_domain": p["risk_domain"]} for p in PROTOCOLS]
+            print(json.dumps({"count": len(PROTOCOLS),
+                              "validation": verify_protocols(),
+                              "institutes": summary}, indent=1, default=str))
     elif args.cmd == "pipeline":
         from .ledger import LedgerError, load_seed_file
         from .pipeline import run_research_pipeline
@@ -183,12 +202,12 @@ def main(argv=None) -> int:
             if args.out:
                 out_path = write_markdown(report, args.out)
                 led = report["ledger"]
-                summary = {"status": "WROTE", "report": str(out_path),
-                           "ledger_valid": led["verify"].get("valid"),
-                           "records": led["records"],
-                           "reproduced": led["reproducibility"]["reproduced"],
-                           "not_reproduced": led["reproducibility"]["failed"]}
-                print(json.dumps(summary))
+                report_summary = {"status": "WROTE", "report": str(out_path),
+                                  "ledger_valid": led["verify"].get("valid"),
+                                  "records": led["records"],
+                                  "reproduced": led["reproducibility"]["reproduced"],
+                                  "not_reproduced": led["reproducibility"]["failed"]}
+                print(json.dumps(report_summary))
             else:
                 print(report_json(report))
         except (OSError, ValueError, TypeError) as exc:

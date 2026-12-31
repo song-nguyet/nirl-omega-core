@@ -4,6 +4,7 @@ are kept separate; no AGI/ASI/discovery claims."""
 from .engines import ENGINE_META, ENGINES
 from .kalman import KalmanFilter
 from .observatory import CivilizationObservatory
+from .protocols import PROTOCOLS, get_protocol, verify_protocols
 from .registries import (
                          ECOSYSTEM_DECISION,
                          FOUNDATION_SYSTEMS,
@@ -39,6 +40,7 @@ __all__ = [
                          "FOUNDATION_SYSTEMS",
                          "INSTITUTES_60",
                          "LAYERS",
+                         "PROTOCOLS",
                          "RISK_POLICIES",
                          "SCALE_RECORDS",
                          "WORKFLOW_STEPS",
@@ -52,8 +54,10 @@ __all__ = [
                          "ScientificMemory",
                          "WorldModel",
                          "cross_scale_link",
+                         "get_protocol",
                          "governance_gate",
                          "ontology_map",
                          "validate_evidence_constitution",
                          "validate_registries",
+                         "verify_protocols",
 ]

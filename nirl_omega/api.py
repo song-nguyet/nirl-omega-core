@@ -42,6 +42,7 @@ from .infinity import (
     FOUNDATION_SYSTEMS,
     INSTITUTES_60,
     LAYERS,
+    PROTOCOLS,
     SCALE_RECORDS,
     WORKFLOW_STEPS,
     CivilizationObservatory,
@@ -50,8 +51,10 @@ from .infinity import (
     ResearchProject,
     ScientificMemory,
     WorldModel,
+    get_protocol,
     governance_gate,
     validate_registries,
+    verify_protocols,
 )
 from .institutes import INSTITUTES, get_institute, validate_institutes
 from .ledger import Ledger
@@ -451,6 +454,25 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
                 "note": "logical institutes, not real institutions; no AGI/discovery claims"}
 
     # -- Omega-Infinity expansion endpoints ------------------------------------
+    @app.get(f"{API_PREFIX}/infinity/institutes", dependencies=auth)
+    def list_logical_institutes():
+        summary = [{"institute_id": p["institute_id"], "name": p["name"],
+                    "division": p["division"], "status": p["status"],
+                    "risk_domain": p["risk_domain"]} for p in PROTOCOLS]
+        return {"count": len(PROTOCOLS), "validation": verify_protocols(),
+                "institutes": summary,
+                "note": ("logical institute protocol scaffolds; 17 tested / "
+                         "43 proposed; not real institutions")}
+
+    @app.get(f"{API_PREFIX}/infinity/institutes/{{institute_id}}",
+             dependencies=auth)
+    def one_logical_institute(institute_id: str):
+        try:
+            return get_protocol(institute_id)
+        except KeyError:
+            raise HTTPException(status_code=404,
+                                detail="logical institute not found")
+
     @app.get(f"{API_PREFIX}/infinity/engines", dependencies=auth)
     def list_engines():
         return {"count": len(ENGINE_META), "engines": ENGINE_META}

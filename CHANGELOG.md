@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.11.0 — 2026-12-31 (60 logical institute protocol registry)
+- New `nirl_omega/infinity/protocols.py`: deterministic, hash-sealed protocol
+  scaffold for all 60 logical institutes (division methodology, falsification
+  requirement, evidence levels, risk domain/policy, acceptance criteria,
+  execution label). 17 tested / 43 proposed; proposed protocols are explicitly
+  NOT_RUN (no runnable local lab). `verify_protocols` detects altered records.
+- CLI: `institutes60 [--id INST-01]`.
+- API: `GET /api/v1/infinity/institutes` and
+  `GET /api/v1/infinity/institutes/{institute_id}` (bearer auth).
+- Tests: +3 (143 passed, 1 skipped full suite). Docs:
+  `docs/INSTITUTE-PROTOCOLS.md`.
+
 ## v3.10.0 — 2026-12-31 (Observatory v1 long-horizon analytics)
 - `CivilizationObservatory` adds: `mann_kendall` (tie-corrected normal-approx
   trend test: S/tau/z/p/trend, NOT_RUN <3 points), `theil_sen_ci`
