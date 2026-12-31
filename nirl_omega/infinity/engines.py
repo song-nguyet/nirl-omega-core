@@ -206,6 +206,136 @@ def self_audit(registry_counts: dict, seed: int = 0) -> dict:
     return {"issues": issues, "consistent": not issues, "provenance": _prov("self_audit", seed)}
 
 
+def bootstrap_ci(samples: np.ndarray, n_boot: int = 1000, alpha: float = 0.05,
+                 seed: int = 0) -> dict:
+    """Non-parametric bootstrap confidence interval for the mean."""
+    s = np.asarray(samples, dtype=float)
+    if s.size == 0:
+        raise ValueError("samples must be non-empty")
+    if not 0 < alpha < 1:
+        raise ValueError("alpha must be in (0, 1)")
+    if n_boot < 1:
+        raise ValueError("n_boot must be >= 1")
+    rng = np.random.default_rng(seed)
+    means = [float(rng.choice(s, size=s.size, replace=True).mean())
+             for _ in range(n_boot)]
+    lo, hi = np.quantile(means, [alpha / 2, 1 - alpha / 2])
+    return {"mean": float(s.mean()), "ci_low": float(lo), "ci_high": float(hi),
+            "n_boot": n_boot, "alpha": alpha,
+            "provenance": _prov("bootstrap_ci", seed)}
+
+
+def multiple_testing(p_values: np.ndarray, alpha: float = 0.05,
+                     seed: int = 0) -> dict:
+    """Benjamini-Hochberg FDR q-values and rejections."""
+    p = np.asarray(p_values, dtype=float)
+    if p.ndim != 1 or p.size == 0:
+        raise ValueError("p_values must be a non-empty 1-D sequence")
+    if np.any((p < 0) | (p > 1)):
+        raise ValueError("p_values must be within [0, 1]")
+    n = p.size
+    order = np.argsort(p)
+    ranked = p[order]
+    raw = ranked * n / np.arange(1, n + 1)
+    q_sorted = np.minimum.accumulate(raw[::-1])[::-1]
+    q_sorted = np.clip(q_sorted, 0.0, 1.0)
+    q = np.empty(n)
+    q[order] = q_sorted
+    return {"q_values": [float(x) for x in q],
+            "rejected": [bool(x <= alpha) for x in q],
+            "alpha": alpha, "provenance": _prov("multiple_testing", seed)}
+
+
+def ols_regression(x: np.ndarray, y: np.ndarray, seed: int = 0) -> dict:
+    """Ordinary least-squares fit y = slope*x + intercept with R^2."""
+    xv = np.asarray(x, dtype=float)
+    yv = np.asarray(y, dtype=float)
+    if xv.ndim != 1 or yv.ndim != 1 or xv.size != yv.size or xv.size < 2:
+        raise ValueError("x and y must be 1-D arrays of equal length >= 2")
+    xm, ym = xv.mean(), yv.mean()
+    sxx = float(((xv - xm) ** 2).sum())
+    if sxx == 0.0:
+        raise ValueError("x has zero variance; slope is undefined")
+    sxy = float(((xv - xm) * (yv - ym)).sum())
+    slope = sxy / sxx
+    intercept = float(ym - slope * xm)
+    pred = slope * xv + intercept
+    ss_res = float(((yv - pred) ** 2).sum())
+    ss_tot = float(((yv - ym) ** 2).sum())
+    r2 = 1.0 - ss_res / ss_tot if ss_tot > 0 else 1.0
+    return {"slope": slope, "intercept": intercept, "r2": r2, "n": int(xv.size),
+            "provenance": _prov("ols_regression", seed)}
+
+
+def graph_metrics(edges: list, nodes: list | None = None, seed: int = 0) -> dict:
+    """Directed degree summary + undirected connected components."""
+    node_set = set(nodes or [])
+    out_deg: dict[str, int] = {}
+    in_deg: dict[str, int] = {}
+    parent: dict[str, str] = {}
+
+    def find(a: str) -> str:
+        parent.setdefault(a, a)
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    def union(a: str, b: str) -> None:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    for src, dst in edges:
+        node_set.add(src)
+        node_set.add(dst)
+        out_deg[src] = out_deg.get(src, 0) + 1
+        in_deg[dst] = in_deg.get(dst, 0) + 1
+        union(src, dst)
+    for n in node_set:
+        find(n)
+    components = len({find(n) for n in node_set})
+    isolated = sorted(n for n in node_set if out_deg.get(n, 0) + in_deg.get(n, 0) == 0)
+    return {"nodes": len(node_set), "edges": len(edges), "components": components,
+            "out_degree": dict(sorted(out_deg.items())),
+            "in_degree": dict(sorted(in_deg.items())),
+            "isolated": isolated, "provenance": _prov("graph_metrics", seed)}
+
+
+def bayesian_update(successes: int, trials: int, prior_a: float = 1.0,
+                    prior_b: float = 1.0, seed: int = 0) -> dict:
+    """Beta-Binomial conjugate update for a Bernoulli rate."""
+    if trials < 0 or successes < 0 or successes > trials:
+        raise ValueError("require 0 <= successes <= trials")
+    if prior_a <= 0 or prior_b <= 0:
+        raise ValueError("prior alpha/beta must be > 0")
+    a = float(prior_a) + successes
+    b = float(prior_b) + (trials - successes)
+    total = a + b
+    return {"posterior_alpha": a, "posterior_beta": b,
+            "posterior_mean": a / total,
+            "posterior_sd": math.sqrt(a * b / (total * total * (total + 1))),
+            "provenance": _prov("bayesian_update", seed)}
+
+
+def changepoint(signal: np.ndarray, seed: int = 0) -> dict:
+    """Single mean-shift changepoint by maximum variance-reduction score."""
+    s = np.asarray(signal, dtype=float)
+    if s.ndim != 1 or s.size < 2:
+        raise ValueError("signal must be a 1-D sequence of length >= 2")
+    n = s.size
+    best_k, best_score = 1, -1.0
+    for k in range(1, n):
+        left, right = s[:k], s[k:]
+        score = (k * (n - k) / n) * (left.mean() - right.mean()) ** 2
+        if score > best_score:
+            best_k, best_score = k, float(score)
+    return {"index": best_k, "score": best_score,
+            "mean_left": float(s[:best_k].mean()),
+            "mean_right": float(s[best_k:].mean()),
+            "provenance": _prov("changepoint", seed)}
+
+
 ENGINES = {
     "discovery": discovery, "pattern_recognition": pattern_recognition, "causal": causal_ate,
     "contradiction": contradiction, "falsification": falsification, "math_proof": math_proof,
@@ -215,6 +345,9 @@ ENGINES = {
     "model_selection": model_selection, "agent_negotiation": agent_negotiation,
     "resource_optimization": resource_optimization, "reproduction": reproduction,
     "anomaly": anomaly, "open_discovery": open_discovery, "self_audit": self_audit,
+    "bootstrap_ci": bootstrap_ci, "multiple_testing": multiple_testing,
+    "ols_regression": ols_regression, "graph_metrics": graph_metrics,
+    "bayesian_update": bayesian_update, "changepoint": changepoint,
 }
 ENGINE_META = {
     name: {"engine_id": f"ENG-{i+1:02d}", "name": name, "status": "tested",

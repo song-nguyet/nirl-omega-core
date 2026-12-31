@@ -1,5 +1,23 @@
 # Changelog
 
+## v3.2.0 — 2026-12-31 (Big Universe expansion)
+- 6 new measured engines (20 -> 26): bootstrap CI, Benjamini-Hochberg
+  multiple testing, OLS regression, graph metrics, Beta-Binomial Bayesian
+  update, mean-shift changepoint.
+- External anchoring: `HttpAnchorSink` (HTTPS required, loopback HTTP only
+  for dev; bearer token from arg/env never logged; fail-closed errors) and
+  checkpoint publish/fetch tests against a local HTTP server.
+- API expansion: `/api/v1/infinity/engines[/run]`, workflow lifecycle
+  endpoints, `/api/v1/fabric/*`, `/api/v1/memory/records[/promote]`,
+  `/api/v1/infinity/governance/gate`, `/api/v1/ledger/verify`; RBAC on all
+  writes, durable SQLite fabric/memory wiring via `fabric_db_path`.
+- CLI: `nirl-omega verify [--ledger PATH]` (exit 1 on invalid) and
+  `nirl-omega engines`.
+- Fixes: mypy errors in `ledger.py`, numpy 2.x `trapz` -> `trapezoid`
+  compat in `labs.py`, SQLite connection usable across API worker threads,
+  version normalized to 3.2.0, CI runs mypy, security workflow installs
+  pinned dev extras (pip-audit pinned).
+
 ## G0 review fixes — 2026-12-31
 - Ledger legacy migration: signed migration checkpoint
   (evidence/checkpoints/migration-2026-12-31.json) pins the 21 pre-G0-3

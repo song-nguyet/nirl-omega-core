@@ -16,10 +16,12 @@ Auth contract (explicit):
 """
 from __future__ import annotations
 
+import json
 import os
 import secrets
 import time
 from collections import defaultdict, deque
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -28,8 +30,22 @@ from pydantic import BaseModel, Field
 from . import __version__
 from .benchmarks import _BENCHMARKS, run_benchmarks
 from .database import Database, storage_adapters
-from .infinity import ENGINE_META, FOUNDATION_SYSTEMS, INSTITUTES_60, LAYERS, SCALE_RECORDS, validate_registries
+from .infinity import (
+    ENGINE_META,
+    ENGINES,
+    FOUNDATION_SYSTEMS,
+    INSTITUTES_60,
+    LAYERS,
+    SCALE_RECORDS,
+    WORKFLOW_STEPS,
+    KnowledgeFabric,
+    ResearchProject,
+    ScientificMemory,
+    governance_gate,
+    validate_registries,
+)
 from .institutes import INSTITUTES, get_institute, validate_institutes
+from .ledger import Ledger
 from .security import RESOURCE_LIMITS, SECURE_DEFAULTS, AuditLog, check_permission
 
 API_PREFIX = "/api/v1"
@@ -73,9 +89,75 @@ class BenchmarkRunIn(BaseModel):
     names: list[str] | None = None
 
 
+class EngineRunIn(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    params: dict = Field(default_factory=dict)
+
+
+class WorkflowIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    proposer: str = Field(min_length=1, max_length=200)
+
+
+class WorkflowAdvanceIn(BaseModel):
+    note: str = Field(default="", max_length=2000)
+
+
+class FabricNodeIn(BaseModel):
+    node_id: str = Field(min_length=1, max_length=128)
+    kind: str = Field(min_length=1, max_length=100)
+    text: str = Field(min_length=1, max_length=4000)
+    provenance: str = Field(min_length=1, max_length=1000)
+
+
+class FabricEdgeIn(BaseModel):
+    src: str = Field(min_length=1, max_length=128)
+    dst: str = Field(min_length=1, max_length=128)
+    relation: str = Field(min_length=1, max_length=64)
+    provenance: str = Field(min_length=1, max_length=1000)
+
+
+class MemoryRecordIn(BaseModel):
+    record_id: str = Field(min_length=1, max_length=128)
+    category: str = Field(min_length=1, max_length=64)
+    text: str = Field(min_length=1, max_length=4000)
+    attribution: str = Field(min_length=1, max_length=200)
+
+
+class MemoryPromoteIn(BaseModel):
+    evidence_ref: str = Field(min_length=1, max_length=500)
+    reviewer: str = Field(min_length=1, max_length=200)
+    proposer: str = Field(min_length=1, max_length=200)
+
+
+class GovernanceGateIn(BaseModel):
+    domain_risk: str = Field(min_length=1, max_length=64)
+    human_approved: bool = False
+
+
+def _json_safe(value):
+    """Convert numpy scalars/arrays from engine results into JSON types."""
+    if isinstance(value, dict):
+        return {str(k): _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(v) for v in value]
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return value
+    if hasattr(value, "item"):
+        try:
+            return value.item()
+        except (ValueError, TypeError):
+            pass
+    if hasattr(value, "tolist"):
+        return _json_safe(value.tolist())
+    return str(value)
+
+
 def create_app(db_path: str = ":memory:", token: str | None = None,
                rate_limit: int | None = None,
-               rate_window_seconds: int | None = None) -> FastAPI:
+               rate_window_seconds: int | None = None,
+               fabric_db_path: str | None = None,
+               ledger_path: str | None = None) -> FastAPI:
     configured_token = token if token is not None else os.environ.get("NIRL_API_TOKEN")
     limit = rate_limit or RESOURCE_LIMITS["rate_limit_requests"]
     window = rate_window_seconds or RESOURCE_LIMITS["rate_limit_window_seconds"]
@@ -84,9 +166,19 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
     db = Database(db_path)
     audit = AuditLog()
     hits: dict[str, deque] = defaultdict(deque)
+    fabric = KnowledgeFabric(db_path=fabric_db_path) if fabric_db_path else KnowledgeFabric()
+    memory = ScientificMemory(db_path=fabric_db_path) if fabric_db_path else ScientificMemory()
+    workflows: dict[str, ResearchProject] = {}
+    resolved_ledger = (Path(ledger_path) if ledger_path
+                       else Path(os.environ.get("NIRL_LEDGER_PATH",
+                                                "evidence/ledger/ledger.jsonl")))
     app.state.db = db
     app.state.audit = audit
     app.state.auth_configured = bool(configured_token)
+    app.state.fabric = fabric
+    app.state.memory = memory
+    app.state.workflows = workflows
+    app.state.ledger_path = resolved_ledger
 
     # -- middleware: rate limiting + audit logging ---------------------------
     @app.middleware("http")
@@ -249,6 +341,142 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
                 "foundations": FOUNDATION_SYSTEMS, "engines": ENGINE_META,
                 "note": "logical institutes, not real institutions; no AGI/discovery claims"}
 
+    # -- Omega-Infinity expansion endpoints ------------------------------------
+    @app.get(f"{API_PREFIX}/infinity/engines", dependencies=auth)
+    def list_engines():
+        return {"count": len(ENGINE_META), "engines": ENGINE_META}
+
+    @app.post(f"{API_PREFIX}/infinity/engines/run", dependencies=auth)
+    def run_engine(body: EngineRunIn,
+                   role: str = Depends(require_role("create_experiment"))):
+        engine = ENGINES.get(body.name)
+        if engine is None:
+            raise HTTPException(status_code=404, detail="unknown engine")
+        params = body.params or {}
+        if len(json.dumps(params, default=str)) > 100_000:
+            raise HTTPException(status_code=413, detail="params too large")
+        try:
+            result = engine(**params)  # type: ignore[operator]  # registry mixes untyped callables
+        except (TypeError, ValueError, KeyError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        return {"name": body.name, "result": _json_safe(result),
+                "executed_by_role": role}
+
+    @app.post(f"{API_PREFIX}/infinity/workflow", status_code=201, dependencies=auth)
+    def create_workflow(body: WorkflowIn,
+                        role: str = Depends(require_role("create_experiment"))):
+        project = ResearchProject(body.title, body.proposer)
+        workflows[project.project_id] = project
+        return {"project_id": project.project_id, "title": project.title,
+                "proposer": project.proposer, "step_index": project.step_index,
+                "next_step": WORKFLOW_STEPS[project.step_index],
+                "versions": len(project.versions),
+                "history_valid": project.verify_history()}
+
+    @app.get(f"{API_PREFIX}/infinity/workflow/{{project_id}}", dependencies=auth)
+    def get_workflow(project_id: str):
+        project = workflows.get(project_id)
+        if project is None:
+            raise HTTPException(status_code=404, detail="workflow not found")
+        nxt = (WORKFLOW_STEPS[project.step_index]
+               if project.step_index < len(WORKFLOW_STEPS) else None)
+        return {"project_id": project.project_id, "title": project.title,
+                "proposer": project.proposer, "step_index": project.step_index,
+                "next_step": nxt, "versions": len(project.versions),
+                "history_valid": project.verify_history()}
+
+    @app.post(f"{API_PREFIX}/infinity/workflow/{{project_id}}/advance",
+              dependencies=auth)
+    def advance_workflow(project_id: str, body: WorkflowAdvanceIn,
+                         role: str = Depends(require_role("create_experiment"))):
+        project = workflows.get(project_id)
+        if project is None:
+            raise HTTPException(status_code=404, detail="workflow not found")
+        try:
+            step = project.advance(note=body.note)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        nxt = (WORKFLOW_STEPS[project.step_index]
+               if project.step_index < len(WORKFLOW_STEPS) else None)
+        return {"project_id": project.project_id, "step": step,
+                "step_index": project.step_index, "next_step": nxt,
+                "versions": len(project.versions),
+                "history_valid": project.verify_history()}
+
+    @app.post(f"{API_PREFIX}/infinity/governance/gate", dependencies=auth)
+    def governance_endpoint(body: GovernanceGateIn,
+                            role: str = Depends(require_role("create_experiment"))):
+        return governance_gate(body.domain_risk, human_approved=body.human_approved)
+
+    @app.get(f"{API_PREFIX}/fabric/search", dependencies=auth)
+    def fabric_search(q: str, k: int = 5):
+        if not q.strip():
+            raise HTTPException(status_code=422, detail="query must not be empty")
+        k = max(1, min(k, 50))
+        return {"results": fabric.search(q, k=k)}
+
+    @app.get(f"{API_PREFIX}/fabric/contradictions", dependencies=auth)
+    def fabric_contradictions():
+        return {"contradictions": fabric.contradictions()}
+
+    @app.post(f"{API_PREFIX}/fabric/nodes", status_code=201, dependencies=auth)
+    def fabric_add_node(body: FabricNodeIn,
+                        role: str = Depends(require_role("create_experiment"))):
+        try:
+            return fabric.add_node(body.node_id, body.kind, body.text, body.provenance)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+
+    @app.post(f"{API_PREFIX}/fabric/edges", status_code=201, dependencies=auth)
+    def fabric_add_edge(body: FabricEdgeIn,
+                        role: str = Depends(require_role("create_experiment"))):
+        try:
+            fabric.add_edge(body.src, body.dst, body.relation, body.provenance)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        return {"status": "CREATED", "src": body.src, "dst": body.dst,
+                "relation": body.relation}
+
+    @app.get(f"{API_PREFIX}/memory/records", dependencies=auth)
+    def memory_list(term: str | None = None):
+        if term:
+            ids = memory.search(term)
+            records = [memory.records[rid] | {"record_id": rid} for rid in ids]
+        else:
+            records = [r | {"record_id": rid} for rid, r in memory.records.items()]
+        return {"count": len(records), "records": records}
+
+    @app.post(f"{API_PREFIX}/memory/records", status_code=201, dependencies=auth)
+    def memory_add(body: MemoryRecordIn,
+                   role: str = Depends(require_role("create_experiment"))):
+        try:
+            memory.add(body.record_id, body.category, body.text, body.attribution)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        return {"status": "RECORDED", "record_id": body.record_id,
+                "category": body.category}
+
+    @app.post(f"{API_PREFIX}/memory/records/{{record_id}}/promote",
+              dependencies=auth)
+    def memory_promote(record_id: str, body: MemoryPromoteIn,
+                       role: str = Depends(require_role("review"))):
+        if record_id not in memory.records:
+            raise HTTPException(status_code=404, detail="memory record not found")
+        try:
+            return memory.promote_to_verified(record_id, body.evidence_ref,
+                                              body.reviewer, body.proposer)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+
+    @app.get(f"{API_PREFIX}/ledger/verify", dependencies=auth)
+    def ledger_verify():
+        if not resolved_ledger.is_file():
+            raise HTTPException(status_code=404, detail="ledger file not found")
+        try:
+            return Ledger(resolved_ledger).verify()
+        except Exception as exc:
+            raise HTTPException(status_code=422, detail="ledger verification failed") from exc
+
     @app.get(f"{API_PREFIX}/system/status", dependencies=auth)
     def system_status():
         return {"version": __version__,
@@ -264,4 +492,6 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
 
 
 # Module-level app: token (if any) from env NIRL_API_TOKEN at import time.
-app = create_app(db_path=os.environ.get("NIRL_DB_PATH", ":memory:"))
+app = create_app(db_path=os.environ.get("NIRL_DB_PATH", ":memory:"),
+                 fabric_db_path=os.environ.get("NIRL_FABRIC_DB_PATH"),
+                 ledger_path=os.environ.get("NIRL_LEDGER_PATH"))

@@ -30,6 +30,9 @@ import secrets
 import stat
 import sys
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 import uuid
 from pathlib import Path
 from typing import Protocol
@@ -145,6 +148,75 @@ class FileAnchorSink:
             return None
         lines = [l for l in self.path.read_text().splitlines() if l.strip()]
         return json.loads(lines[-1]) if lines else None
+
+
+class HttpAnchorSink:
+    """Publish signed checkpoints to an external HTTPS anchor endpoint.
+
+    Contract: POST ``base_url`` with the checkpoint JSON; GET
+    ``base_url + "/latest"`` returns the newest checkpoint JSON. The
+    bearer token (when given) is read from ``token`` or the
+    ``NIRL_ANCHOR_TOKEN`` environment variable and is never logged or put
+    into exception messages. Plain HTTP is refused except for loopback
+    hosts (local development/tests) so checkpoints do not travel in clear.
+    Network/HTTP failures fail closed with ``LedgerError``.
+    """
+
+    def __init__(self, base_url: str, token: str | None = None,
+                 timeout: float = 10.0):
+        parsed = urllib.parse.urlparse(base_url)
+        loopback = parsed.hostname in ("127.0.0.1", "localhost", "::1")
+        if parsed.scheme != "https" and not (parsed.scheme == "http" and loopback):
+            raise LedgerError(
+                "HttpAnchorSink requires https:// (plain http allowed only for loopback)")
+        if not parsed.netloc:
+            raise LedgerError("HttpAnchorSink requires an absolute URL")
+        self.url = base_url.rstrip("/")
+        self._token = token if token is not None else os.environ.get("NIRL_ANCHOR_TOKEN")
+        self.timeout = timeout
+
+    def __repr__(self) -> str:  # never expose token
+        return f"HttpAnchorSink(url={self.url!r})"
+
+    def _headers(self) -> dict:
+        headers = {"Content-Type": "application/json", "Accept": "application/json"}
+        if self._token:
+            headers["Authorization"] = f"Bearer {self._token}"
+        return headers
+
+    def _request(self, req: urllib.request.Request) -> dict:
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:  # nosec B310 - scheme/host guard in __init__
+                if resp.status < 200 or resp.status >= 300:
+                    raise LedgerError(f"anchor endpoint returned HTTP {resp.status}")
+                payload = resp.read().decode("utf-8")
+        except urllib.error.HTTPError as exc:
+            raise LedgerError(f"anchor endpoint returned HTTP {exc.code}") from exc
+        except urllib.error.URLError as exc:
+            raise LedgerError(f"anchor endpoint unreachable: {exc.reason}") from exc
+        try:
+            data = json.loads(payload)
+        except ValueError as exc:
+            raise LedgerError("anchor endpoint returned invalid JSON") from exc
+        if not isinstance(data, dict):
+            raise LedgerError("anchor endpoint returned non-object JSON")
+        return data
+
+    def publish(self, checkpoint: dict) -> dict:
+        body = json.dumps(checkpoint, ensure_ascii=False).encode("utf-8")
+        req = urllib.request.Request(self.url, data=body, headers=self._headers(),
+                                     method="POST")
+        return self._request(req)
+
+    def fetch_latest(self) -> dict | None:
+        req = urllib.request.Request(self.url + "/latest", headers=self._headers(),
+                                     method="GET")
+        try:
+            return self._request(req)
+        except LedgerError as exc:
+            if "HTTP 404" in str(exc):
+                return None
+            raise
 
 
 # ------------------------------------------------- legacy migration (G0 fix)
@@ -324,8 +396,15 @@ class Ledger:
         covered_hashes: list = []
         migration_errors: list = []
         if strict and migration_checkpoint is not None:
-            cp = (self._discover_migration_checkpoint()
-                  if migration_checkpoint == "auto" else migration_checkpoint)
+            cp: dict | None
+            if migration_checkpoint == "auto":
+                cp = self._discover_migration_checkpoint()
+            elif isinstance(migration_checkpoint, dict):
+                cp = migration_checkpoint
+            else:
+                raise LedgerError(
+                    f"invalid migration_checkpoint: {migration_checkpoint!r} "
+                    "(expected 'auto', a dict, or None)")
             if cp is not None:
                 migration_errors = _validate_migration_checkpoint(cp, trusted)
                 if not migration_errors:

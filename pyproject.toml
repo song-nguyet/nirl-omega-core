@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nirl-omega-core"
-version = "3.1.0"
+version = "3.2.0"
 description = "NIRL Omega Core: cosmic-scale universal research infrastructure - orchestrator, knowledge graph, hypothesis engine, agents, adapters, evidence ledger, API, benchmarks"
 readme = "README.md"
 license = {text = "MIT"}
@@ -14,6 +14,7 @@ dependencies = ["numpy==1.26.4", "sympy==1.12"]
 [project.optional-dependencies]
 api = ["fastapi==0.170.5", "uvicorn==0.58.0", "pydantic==2.14.4"]
 dev = ["pytest==9.2.0", "ruff==0.17.8", "mypy==2.5.0", "bandit==1.9.4",
+       "pip-audit==2.10.1",
        "fastapi==0.170.5", "uvicorn==0.58.0", "pydantic==2.14.4", "httpx==0.29.0"]
 
 [project.scripts]

@@ -11,7 +11,8 @@ separate everywhere.
   adapters, evidence ledger, API, benchmarks already present and reused.
 - nirl-research-lab: preserved unchanged (read-only target, audit history).
 - Duplication avoided: Infinity reuses ledger/agents/federation; new code is
-  registries, 20 engines, workflow, fabric, memory, network, governance.
+  registries, 26 engines (6 added in v3.2.0), workflow, fabric, memory,
+  network, governance.
 
 ## Architecture map (15 layers, spec §3)
 Reality Interface → Data Intelligence → Ontology → Knowledge Graph Ω →
@@ -43,7 +44,7 @@ capability), 12 research scales (cross-scale links are hypotheses, not
 proof), 10 foundation systems (8 implemented/tested, 2 proposed:
 world model, civilization observatory).
 
-## 20 engines
+## 26 engines
 All implemented and unit-tested with measured synthetic results:
 discovery, pattern, causal (refuses without randomized design),
 contradiction, falsification, math proof (SymPy; Lean/Z3 NOT_RUN),
@@ -51,8 +52,18 @@ simulation (labelled), experiment design (power analysis), UQ,
 meta-research, cross-domain (no causation claim), compression,
 memory evolution, model selection (AIC), agent negotiation,
 resource optimization, reproduction, anomaly, open discovery
-(hypotheses only), self-audit. Raw timings: `evidence/infinity-benchmarks.json`
+(hypotheses only), self-audit, bootstrap CI, multiple testing
+(Benjamini-Hochberg), OLS regression, graph metrics, Bayesian update
+(Beta-Binomial), changepoint. Raw timings: `evidence/infinity-benchmarks.json`
 via `scripts/bench_infinity.py`.
+
+## v3.2.0 expansion
+- API: engines list/run, workflow create/get/advance, fabric
+  nodes/edges/search/contradictions, memory add/list/promote, governance
+  gate, ledger verify (all bearer-auth; writes require researcher/reviewer).
+- External anchor sink: `HttpAnchorSink` in `ledger.py` (HTTPS required;
+  loopback HTTP only for dev; token never logged; fail-closed).
+- CLI: `verify` and `engines`. See `docs/EXPANSION-3.2.md`.
 
 ## Repository ecosystem decision (spec §15)
 22 repos listed; decision: **modular monorepo** in nirl-omega-core plus

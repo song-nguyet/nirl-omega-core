@@ -53,11 +53,15 @@ pytest -q && ruff check . && mypy nirl_omega && bandit -r nirl_omega -ll
   recorded reasons (timeout/credential/rate-limit).
 - Neuralese integration: 14 read-only targets with live commit SHAs.
 - SQLite database with migrations, backup/restore, integrity checks;
-  FastAPI with 12 endpoint groups, OpenAPI, RBAC, rate limiting,
-  audit logging; static dashboard from real data.
+  FastAPI with RBAC, rate limiting, audit logging; expanded endpoints for
+  engines, workflow, knowledge fabric, scientific memory, governance gates
+  and ledger verification; static dashboard from real data.
 - Benchmark framework with measured raw results in
   `evidence/benchmarks-v2.json`; Ed25519-signed append-only evidence
   ledger (local hash chain is not tamper-proof without anchoring).
+- External anchoring via `HttpAnchorSink` (HTTPS, bearer token, fail-closed;
+  configured endpoint NOT_RUN until an operator provides one); CLI
+  `nirl-omega verify` and `nirl-omega engines`.
 
 ## Planned / NOT_RUN (honest)
 
@@ -69,9 +73,13 @@ quantum backends, external E4 reproduction.
 See `docs/ACCEPTANCE-V2-OMEGA-CORE.md` for per-item acceptance with
 test commands and actual results, and `docs/IMPLEMENTATION-REPORT.md`.
 
-## NIRL Ω∞ (v3.0.0)
-15 layers, 60 logical institutes, 20 tested intelligence engines, 12 scales,
+## NIRL Ω∞ (v3.0.0+, current v3.2.0)
+15 layers, 60 logical institutes, 26 tested intelligence engines, 12 scales,
 22-step workflow, Evidence Constitution, Knowledge Fabric, Scientific Memory,
 Independent Science Network, governance risk gates. See
-`docs/OMEGA-INFINITY.md` and `docs/ACCEPTANCE-OMEGA-INFINITY.md`.
+`docs/OMEGA-INFINITY.md`, `docs/ACCEPTANCE-OMEGA-INFINITY.md` and
+`docs/EXPANSION-3.2.md` (v3.2.0 expansion: engines/API/anchor/CLI).
 No AGI/ASI/discovery claims; implemented/tested/verified/proposed separated.
+Note: top-level `agents/`, `adapters/`, `backend/`, `core/`, `institutes/`
+are mount-point placeholders (README + `__init__.py`); implementation lives
+in `nirl_omega/`.

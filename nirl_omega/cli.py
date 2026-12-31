@@ -14,6 +14,10 @@ def main(argv=None) -> int:
     sub.add_parser("bench", help="run the benchmark framework, print JSON")
     sub.add_parser("dashboard", help="render frontend/dashboard/index.html")
     sub.add_parser("neuralese", help="fetch read-only Neuralese target SHAs")
+    sub.add_parser("engines", help="list the Omega-Infinity engine registry")
+    verify_p = sub.add_parser("verify", help="strictly verify the evidence ledger")
+    verify_p.add_argument("--ledger", default="evidence/ledger/ledger.jsonl",
+                          help="path to the evidence ledger JSONL file")
     args = ap.parse_args(argv)
     if args.cmd == "run":
         from .runner import main as run_main
@@ -33,6 +37,14 @@ def main(argv=None) -> int:
     elif args.cmd == "neuralese":
         from .neuralese_integration import fetch_all
         print(json.dumps(fetch_all(), indent=1, default=str))
+    elif args.cmd == "engines":
+        from .infinity import ENGINE_META
+        print(json.dumps(ENGINE_META, indent=1, default=str))
+    elif args.cmd == "verify":
+        from .ledger import Ledger
+        result = Ledger(args.ledger).verify()
+        print(json.dumps(result, indent=1, default=str))
+        return 0 if result.get("valid") else 1
     return 0
 
 

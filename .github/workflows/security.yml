@@ -8,6 +8,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install bandit pip-audit
+      - run: pip install -e ".[dev,api]"
       - run: bandit -r nirl_omega -ll
       - run: pip-audit

@@ -224,12 +224,20 @@ def astrophysics_hubble(seed=0):
                 ["SYNTHETIC data: validates fitting method only, measures no real H0"])
 
 
+def _trapezoid(y, x):
+    """NumPy 2.x renamed trapz -> trapezoid; support both."""
+    trap = getattr(np, "trapezoid", None)
+    if trap is None:  # numpy < 2.0
+        trap = np.trapz  # type: ignore[attr-defined]
+    return trap(y, x)
+
+
 def cosmology_friedmann(seed=0):
     """Flat LambdaCDM age integral vs known approx 13.8 Gyr (H0=67.4, Om=0.315)."""
     Om, H0 = 0.315, 67.4  # km/s/Mpc
     a = np.linspace(1e-6, 1.0, 200000)
     integrand = 1.0 / np.sqrt(Om / a + (1 - Om) * a ** 2)
-    age_hubble_units = float(np.trapz(integrand, a))
+    age_hubble_units = float(_trapezoid(integrand, a))
     hubble_time_gyr = 977.8 / H0
     age = age_hubble_units * hubble_time_gyr
     return _rec("cosmology-research-engine", "lcdm-age-integral",
