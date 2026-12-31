@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.9.0 — 2026-12-31 (World Model v1: full-covariance Kalman filter)
+- New `nirl_omega/infinity/kalman.py`: `KalmanFilter` with full covariance
+  matrix, linear predict (F/Q), measurement update (H/R/z) using the Joseph
+  form for stability, PSD/PD/symmetry/shape validation, hash-chained
+  provenance history, snapshot copies, `to_state/from_state`.
+- API: `POST /api/v1/infinity/kalman`, `GET .../kalman/{id}`,
+  `POST .../kalman/{id}/predict`, `POST .../kalman/{id}/observe`
+  (researcher writes; durable across restart via runtime_state namespace
+  `kalman`).
+- Tests: +4 (137 passed, 1 skipped full suite). Docs:
+  `docs/KALMAN-FILTER.md`.
+
 ## v3.8.0 — 2026-12-31 (End-to-end research pipeline v1)
 - New `nirl_omega/pipeline.py`: `run_research_pipeline(...)` runs an honest
   end-to-end flow: 22-step workflow advanced through 16 steps and stopped

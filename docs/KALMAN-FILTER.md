@@ -1,0 +1,36 @@
+# World Model v1 — Full-Covariance Kalman Filter (v3.9.0)
+
+`nirl_omega/infinity/kalman.py::KalmanFilter` is an exact linear-Gaussian
+state estimator with full covariance (unlike the v0 diagonal tracker).
+
+## Honest scope
+Linear dynamics + Gaussian noise assumptions; Joseph form for numerical
+stability. It is a state estimator, NOT a general predictive world simulator,
+and makes no claims about reality. Every mutation requires provenance and is
+appended to a SHA-256 hash chain checked by `verify_history()`.
+
+## Operations
+- `KalmanFilter(states, mean, covariance, provenance, name=...)` — unique
+  states, covariance symmetric positive definite.
+- `predict(F, Q=None, provenance=...)` — mean' = F mean,
+  cov' = F cov F^T + Q (Q symmetric PSD).
+- `observe(H, z, R, provenance=...)` — innovation y = z - H mean,
+  S = H cov H^T + R, K = cov H^T S^-1, Joseph update:
+  cov' = (I-KH) cov (I-KH)^T + K R K^T; R symmetric PD.
+- `snapshot()` — mean dict/covariance matrix/uncertainty (sqrt diag)/history
+  validity + scope note; copies isolated from caller mutation.
+- `to_state()` / `from_state()` — durable serialization with hash-chain check.
+
+## API
+- `POST /api/v1/infinity/kalman` (researcher) create
+- `GET /api/v1/infinity/kalman/{id}` (auth read)
+- `POST /api/v1/infinity/kalman/{id}/predict` (researcher)
+- `POST /api/v1/infinity/kalman/{id}/observe` (researcher)
+Persisted via `runtime_state` namespace `kalman` when `fabric_db_path` is set;
+reloaded across restart.
+
+## Tests
+`tests/test_kalman.py`: scalar update matches conjugate Gaussian (mean 5,
+var 0.5), constant-velocity predict covariance + correlated observe shrink
+with symmetric PD covariance and expected gain, validation/serialization
+roundtrip, API + durable restart.

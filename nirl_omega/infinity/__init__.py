@@ -2,6 +2,7 @@
 12 scales, 10 foundation systems. Implemented/tested/verified/proposed
 are kept separate; no AGI/ASI/discovery claims."""
 from .engines import ENGINE_META, ENGINES
+from .kalman import KalmanFilter
 from .observatory import CivilizationObservatory
 from .registries import (
                          ECOSYSTEM_DECISION,
@@ -44,6 +45,7 @@ __all__ = [
                          "CivilizationObservatory",
                          "ExperimentCloud",
                          "IndependentScienceNetwork",
+                         "KalmanFilter",
                          "KnowledgeFabric",
                          "ModelRouter",
                          "ResearchProject",

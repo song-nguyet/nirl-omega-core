@@ -1,5 +1,9 @@
 # World Model v0 & Civilization Observatory v0 (v3.3.0)
 
+> v3.9.0 adds **World Model v1** (full-covariance linear-Gaussian Kalman
+> filter) in `nirl_omega/infinity/kalman.py`; see `docs/KALMAN-FILTER.md`.
+> The v0 diagonal tracker below remains as a simpler option.
+
 Both foundations were `proposed` through v3.2.0. v3.3.0 adds small, honest,
 tested implementations. They are **not** predictive simulations of the world
 or civilization, and make no AGI/discovery claims.

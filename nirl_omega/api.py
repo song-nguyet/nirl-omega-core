@@ -45,6 +45,7 @@ from .infinity import (
     SCALE_RECORDS,
     WORKFLOW_STEPS,
     CivilizationObservatory,
+    KalmanFilter,
     KnowledgeFabric,
     ResearchProject,
     ScientificMemory,
@@ -191,6 +192,27 @@ class ExperimentReproduceIn(ExperimentRunIn):
                                  pattern=r"^[0-9a-fA-F]{64}$")
 
 
+class KalmanIn(BaseModel):
+    name: str = Field(default="kalman", min_length=1, max_length=200)
+    states: list[str] = Field(min_length=1, max_length=50)
+    mean: list[float]
+    covariance: list[list[float]]
+    provenance: str = Field(min_length=1, max_length=1000)
+
+
+class KalmanPredictIn(BaseModel):
+    F: list[list[float]]
+    Q: list[list[float]] | None = None
+    provenance: str = Field(min_length=1, max_length=1000)
+
+
+class KalmanObserveIn(BaseModel):
+    H: list[list[float]]
+    z: list[float]
+    R: list[list[float]]
+    provenance: str = Field(min_length=1, max_length=1000)
+
+
 def _json_safe(value):
     """Convert numpy scalars/arrays from engine results into JSON types."""
     if isinstance(value, dict):
@@ -227,6 +249,7 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
     state_store = fabric.store if fabric_db_path else None
     workflows: dict[str, ResearchProject] = {}
     world_models: dict[str, WorldModel] = {}
+    kalman_filters: dict[str, KalmanFilter] = {}
     observatory = CivilizationObservatory()
     if state_store is not None:
         for row in state_store.all_state("workflow"):
@@ -235,6 +258,9 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
         for row in state_store.all_state("world_model"):
             wm = WorldModel.from_state(row["payload"])
             world_models[wm.model_id] = wm
+        for row in state_store.all_state("kalman"):
+            kf = KalmanFilter.from_state(row["payload"])
+            kalman_filters[kf.model_id] = kf
         obs_rows = state_store.all_state("observatory")
         if obs_rows:
             observatory = CivilizationObservatory.from_state(obs_rows[-1]["payload"])
@@ -253,6 +279,7 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
     app.state.memory = memory
     app.state.workflows = workflows
     app.state.world_models = world_models
+    app.state.kalman_filters = kalman_filters
     app.state.observatory = observatory
     app.state.ledger_path = resolved_ledger
     app.state.fabric_db_path = fabric_db_path
@@ -598,6 +625,54 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
             raise HTTPException(status_code=422, detail=str(exc))
         persist_state("world_model", wm.model_id, wm.to_state())
         return wm.snapshot()
+
+    @app.post(f"{API_PREFIX}/infinity/kalman", status_code=201,
+              dependencies=auth)
+    def create_kalman(body: KalmanIn,
+                      role: str = Depends(require_role("create_experiment"))):
+        try:
+            kf = KalmanFilter(body.states, body.mean, body.covariance,
+                              provenance=body.provenance, name=body.name)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        kalman_filters[kf.model_id] = kf
+        persist_state("kalman", kf.model_id, kf.to_state())
+        return kf.snapshot()
+
+    @app.get(f"{API_PREFIX}/infinity/kalman/{{model_id}}", dependencies=auth)
+    def get_kalman(model_id: str):
+        kf = kalman_filters.get(model_id)
+        if kf is None:
+            raise HTTPException(status_code=404, detail="kalman filter not found")
+        return kf.snapshot()
+
+    @app.post(f"{API_PREFIX}/infinity/kalman/{{model_id}}/predict",
+              dependencies=auth)
+    def predict_kalman(model_id: str, body: KalmanPredictIn,
+                       role: str = Depends(require_role("create_experiment"))):
+        kf = kalman_filters.get(model_id)
+        if kf is None:
+            raise HTTPException(status_code=404, detail="kalman filter not found")
+        try:
+            snap = kf.predict(body.F, body.Q, provenance=body.provenance)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        persist_state("kalman", kf.model_id, kf.to_state())
+        return snap
+
+    @app.post(f"{API_PREFIX}/infinity/kalman/{{model_id}}/observe",
+              dependencies=auth)
+    def observe_kalman(model_id: str, body: KalmanObserveIn,
+                       role: str = Depends(require_role("create_experiment"))):
+        kf = kalman_filters.get(model_id)
+        if kf is None:
+            raise HTTPException(status_code=404, detail="kalman filter not found")
+        try:
+            snap = kf.observe(body.H, body.z, body.R, provenance=body.provenance)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        persist_state("kalman", kf.model_id, kf.to_state())
+        return snap
 
     @app.post(f"{API_PREFIX}/infinity/observatory/indicators",
               status_code=201, dependencies=auth)
