@@ -88,6 +88,11 @@ PERMISSIONS = {
 }
 
 
+def hash_token(token: str) -> str:
+    """SHA-256 hex digest for storing/checking API tokens without plaintext."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
 def role_rank(role: str | None) -> int:
     return ROLES.index(role) if role in ROLES else -1
 

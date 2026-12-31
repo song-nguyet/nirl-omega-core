@@ -1,11 +1,15 @@
 """NIRL Omega HTTP API (FastAPI, OpenAPI auto-generated at /openapi.json).
 
 Auth contract (explicit):
-- Bearer token comes from env NIRL_API_TOKEN (or create_app(token=...)).
+- Legacy single-token mode: Bearer token from env NIRL_API_TOKEN (or
+  create_app(token=...)); role from X-NIRL-Role header (viewer|researcher|
+  reviewer|admin, default viewer).
+- Token-role mode (recommended): create_app(token_roles={token: role}) or env
+  NIRL_API_TOKEN_HASHES JSON {sha256(token): role}; the server binds the role
+  to the bearer token and ignores X-NIRL-Role completely (no header escalation).
 - If NO token is configured, ONLY GET /api/v1/health is public; every other
   endpoint returns 401. There is no silent open mode.
-- RBAC: role from X-NIRL-Role header (viewer|researcher|reviewer|admin,
-  default viewer); writes require the matching permission (security.py).
+- Writes require the matching permission (security.py).
 - Rate limiting: simple in-memory sliding window per client IP
   (single-process only; distributed limiting is NOT_RUN).
 - Data: institutes are the real registry (nirl_omega.institutes);
@@ -62,7 +66,14 @@ from .institutes import INSTITUTES, get_institute, validate_institutes
 from .ledger import Ledger
 from .report import build_report
 from .reproduce import EXPERIMENTS, reproduce, run_experiment
-from .security import RESOURCE_LIMITS, SECURE_DEFAULTS, AuditLog, check_permission
+from .security import (
+    RESOURCE_LIMITS,
+    ROLES,
+    SECURE_DEFAULTS,
+    AuditLog,
+    check_permission,
+    hash_token,
+)
 
 API_PREFIX = "/api/v1"
 
@@ -241,13 +252,51 @@ def _json_safe(value):
     return str(value)
 
 
+def _build_token_table(token_roles: dict[str, str] | None) -> dict[str, str]:
+    """Build {sha256(token): role}. Param wins over env NIRL_API_TOKEN_HASHES.
+    Invalid configuration fails closed with ValueError."""
+    table: dict[str, str] = {}
+    env_hashes = os.environ.get("NIRL_API_TOKEN_HASHES")
+    if token_roles is not None:
+        if not isinstance(token_roles, dict) or not token_roles:
+            raise ValueError("token_roles must be a non-empty dict")
+        for raw_token, role in token_roles.items():
+            if not isinstance(raw_token, str) or not raw_token:
+                raise ValueError("token_roles keys must be non-empty strings")
+            if role not in ROLES:
+                raise ValueError(f"unknown role {role!r} in token_roles")
+            table[hash_token(raw_token)] = role
+        return table
+    if env_hashes:
+        try:
+            data = json.loads(env_hashes)
+        except ValueError as exc:
+            raise ValueError("NIRL_API_TOKEN_HASHES is not valid JSON") from exc
+        if not isinstance(data, dict) or not data:
+            raise ValueError("NIRL_API_TOKEN_HASHES must be a non-empty object")
+        for key, role in data.items():
+            if not isinstance(key, str):
+                raise TypeError("token hash keys must be strings")
+            h = key.removeprefix("sha256:")
+            if len(h) != 64 or any(c not in "0123456789abcdefABCDEF" for c in h):
+                raise ValueError("token hash must be 64-char hex (or sha256:<hex>)")
+            if role not in ROLES:
+                raise ValueError(f"unknown role {role!r} in NIRL_API_TOKEN_HASHES")
+            table[h.lower()] = role
+    return table
+
+
 def create_app(db_path: str = ":memory:", token: str | None = None,
                rate_limit: int | None = None,
                rate_window_seconds: int | None = None,
                fabric_db_path: str | None = None,
                ledger_path: str | None = None,
-               audit_log_path: str | None = None) -> FastAPI:
+               audit_log_path: str | None = None,
+               token_roles: dict[str, str] | None = None) -> FastAPI:
     configured_token = token if token is not None else os.environ.get("NIRL_API_TOKEN")
+    token_table = _build_token_table(token_roles)
+    auth_mode = ("token_roles" if token_table else
+                 "single_token" if configured_token else "none")
     limit = rate_limit or RESOURCE_LIMITS["rate_limit_requests"]
     window = rate_window_seconds or RESOURCE_LIMITS["rate_limit_window_seconds"]
 
@@ -288,7 +337,8 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
                                                 "evidence/ledger/ledger.jsonl")))
     app.state.db = db
     app.state.audit = audit
-    app.state.auth_configured = bool(configured_token)
+    app.state.auth_configured = bool(configured_token or token_table)
+    app.state.auth_mode = auth_mode
     app.state.fabric = fabric
     app.state.memory = memory
     app.state.workflows = workflows
@@ -325,7 +375,21 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
         return JSONResponse(status_code=500, content={"error": "internal error"})
 
     # -- auth dependencies ----------------------------------------------------
-    def require_auth(authorization: str | None = Header(default=None)) -> None:
+    def require_auth(request: Request,
+                     authorization: str | None = Header(default=None)) -> str:
+        if token_table:
+            if not authorization or not authorization.startswith("Bearer "):
+                raise HTTPException(status_code=401,
+                                    detail="invalid or missing bearer token")
+            presented_hash = hash_token(authorization[7:])
+            matched_role = None
+            for token_hash, role in token_table.items():
+                if secrets.compare_digest(presented_hash, token_hash):
+                    matched_role = role
+            if matched_role is None:
+                raise HTTPException(status_code=401,
+                                    detail="invalid or missing bearer token")
+            return matched_role
         if not configured_token:
             raise HTTPException(
                 status_code=401,
@@ -334,14 +398,17 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
         expected = f"Bearer {configured_token}"
         if not authorization or not secrets.compare_digest(authorization, expected):
             raise HTTPException(status_code=401, detail="invalid or missing bearer token")
+        return ""  # legacy single-token mode: role from X-NIRL-Role header
 
     def require_role(permission: str):
-        def dependency(x_nirl_role: str = Header(default="viewer")) -> str:
-            if not check_permission(x_nirl_role, permission):
+        def dependency(x_nirl_role: str = Header(default="viewer"),
+                       auth_role: str = Depends(require_auth)) -> str:
+            role = auth_role if token_table else x_nirl_role
+            if not check_permission(role, permission):
                 raise HTTPException(
                     status_code=403,
-                    detail=f"role {x_nirl_role!r} lacks permission {permission!r}")
-            return x_nirl_role
+                    detail=f"role {role!r} lacks permission {permission!r}")
+            return role
         return dependency
 
     auth = [Depends(require_auth)]
@@ -350,7 +417,8 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
     @app.get(f"{API_PREFIX}/health")
     def health():
         return {"status": "ok", "version": __version__,
-                "auth_configured": bool(configured_token),
+                "auth_configured": bool(configured_token or token_table),
+                "auth_mode": auth_mode,
                 "public_endpoints": [f"{API_PREFIX}/health"]}
 
     @app.get(f"{API_PREFIX}/institutes", dependencies=auth)
@@ -834,7 +902,8 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
     @app.get(f"{API_PREFIX}/system/status", dependencies=auth)
     def system_status():
         return {"version": __version__,
-                "auth_configured": bool(configured_token),
+                "auth_configured": bool(configured_token or token_table),
+                "auth_mode": auth_mode,
                 "database": db.integrity_check(),
                 "storage_adapters": storage_adapters(),
                 "institutes": validate_institutes(),
@@ -845,7 +914,7 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
     return app
 
 
-# Module-level app: token (if any) from env NIRL_API_TOKEN at import time.
+# Module-level app: token(s) from env NIRL_API_TOKEN / NIRL_API_TOKEN_HASHES.
 app = create_app(db_path=os.environ.get("NIRL_DB_PATH", ":memory:"),
                  fabric_db_path=os.environ.get("NIRL_FABRIC_DB_PATH"),
                  ledger_path=os.environ.get("NIRL_LEDGER_PATH"))

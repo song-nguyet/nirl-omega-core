@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.13.0 — 2026-12-31 (Server-side token-role auth + hashed token table)
+- Security fix/hardening: new token-role auth mode binds each bearer token to
+  a server-side role and COMPLETELY ignores the client-supplied X-NIRL-Role
+  header (prevents privilege escalation via header spoofing). Configure with
+  `create_app(token_roles={raw_token: role})` or env
+  `NIRL_API_TOKEN_HASHES` JSON `{sha256_hex|sha256:<hex>: role}`; invalid
+  config fails closed at startup. `security.hash_token` helper added.
+- Legacy single-token mode (env NIRL_API_TOKEN + X-NIRL-Role header) remains
+  for compatibility; `/health` and `/system/status` now report `auth_mode`.
+- Tests: +4 (150 passed, 1 skipped full suite). Docs: `docs/TOKEN-ROLES.md`.
+
 ## v3.12.0 — 2026-12-31 (Persistent hash-chained API audit log)
 - `AuditLog` reloads existing JSONL on startup, validates/continues the
   SHA-256 hash chain, and fails closed on malformed JSON or a tampered chain.
