@@ -1,5 +1,20 @@
 # Changelog
 
+## v3.8.0 — 2026-12-31 (End-to-end research pipeline v1)
+- New `nirl_omega/pipeline.py`: `run_research_pipeline(...)` runs an honest
+  end-to-end flow: 22-step workflow advanced through 16 steps and stopped
+  BEFORE independent_verification/human_review/publication (status
+  AWAITING_INDEPENDENT_VERIFICATION, E4 NOT_RUN), deterministic lab
+  experiment -> signed E1 evidence in strict ledger, knowledge fabric
+  nodes/edges, scientific memory unverified_hypothesis (never auto-promoted),
+  durable workflow/fabric/memory when db_path given, optional signed bundle
+  and Markdown/JSON audit report.
+- CLI: `nirl-omega pipeline --title ... --proposer ... [--experiment ...]
+  [--experiment-seed N] --ledger PATH --seed-file PATH [--db PATH]
+  [--bundle PATH] [--report REPORT.md]` (seed-file required, exit 1 on error).
+- Tests: +3 (133 passed, 1 skipped full suite). Docs:
+  `docs/RESEARCH-PIPELINE.md`.
+
 ## v3.7.0 — 2026-12-31 (Integrated research report + reproducibility audit)
 - New `nirl_omega/report.py`: `build_report(ledger_path, db_path, root)`
   collects institute validation, registry honesty counts (15 layers, 60

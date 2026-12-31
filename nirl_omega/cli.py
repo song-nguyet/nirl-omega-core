@@ -63,6 +63,17 @@ def main(argv=None) -> int:
     rep.add_argument("--ledger", default="evidence/ledger/ledger.jsonl")
     rep.add_argument("--db", default=None, help="optional SQLite runtime/fabric db path")
     rep.add_argument("--out", default=None, help="write Markdown report to this path")
+    pl = sub.add_parser("pipeline", help="run end-to-end research pipeline v1")
+    pl.add_argument("--title", required=True)
+    pl.add_argument("--proposer", required=True)
+    pl.add_argument("--experiment", default="cosmology_friedmann")
+    pl.add_argument("--experiment-seed", type=int, default=0)
+    pl.add_argument("--ledger", required=True)
+    pl.add_argument("--seed-file", default=None,
+                    help="0600 Ed25519 signing seed for the evidence ledger")
+    pl.add_argument("--db", default=None, help="optional SQLite runtime/fabric db")
+    pl.add_argument("--bundle", default=None, help="optional output bundle JSONL path")
+    pl.add_argument("--report", default=None, help="optional Markdown report path")
     args = ap.parse_args(argv)
     if args.cmd == "run":
         from .runner import main as run_main
@@ -144,6 +155,23 @@ def main(argv=None) -> int:
                                         claim_id=args.claim_id)
             else:
                 out = run_experiment(args.name, args.seed)
+        except (LedgerError, OSError, ValueError, TypeError) as exc:
+            print(json.dumps({"status": "FAILED", "error": str(exc)}), file=sys.stderr)
+            return 1
+        print(json.dumps(out, indent=1, default=str))
+    elif args.cmd == "pipeline":
+        from .ledger import LedgerError, load_seed_file
+        from .pipeline import run_research_pipeline
+        try:
+            if not args.seed_file:
+                raise LedgerError("--seed-file is required for signed evidence")
+            seed = load_seed_file(args.seed_file)
+            out = run_research_pipeline(
+                title=args.title, proposer=args.proposer,
+                experiment=args.experiment, experiment_seed=args.experiment_seed,
+                ledger_path=args.ledger, signing_seed=seed,
+                db_path=args.db, bundle_path=args.bundle,
+                report_path=args.report)
         except (LedgerError, OSError, ValueError, TypeError) as exc:
             print(json.dumps({"status": "FAILED", "error": str(exc)}), file=sys.stderr)
             return 1
