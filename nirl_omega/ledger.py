@@ -5,7 +5,11 @@ Unsigned records are possible only with the explicit ``allow_unsigned=True``
 test flag, and every such record is marked ``signing_mode="unsigned-test"``
 so it can never be mistaken for signed evidence. Verification in strict
 mode (default) rejects unsigned, badly-signed, edited, deleted, replaced
-or reordered records.
+or reordered records. Sole exception: pre-G0-3 legacy unsigned records
+covered by a signed migration checkpoint (see create_migration_checkpoint)
+that pins every covered record_hash; the checkpoint attests the records
+are unchanged since the migration date, NOT that they were authentic when
+originally written unsigned.
 
 IMPORTANT: hash chaining alone does NOT prevent tampering if an attacker
 can rewrite the entire ledger and recompute hashes. Defence in depth:
@@ -143,6 +147,70 @@ class FileAnchorSink:
         return json.loads(lines[-1]) if lines else None
 
 
+# ------------------------------------------------- legacy migration (G0 fix)
+MIGRATION_CHECKPOINT_TYPE = "nirl-ledger-migration-checkpoint"
+
+
+def create_migration_checkpoint(ledger_path, signing_seed: bytes,
+                                provenance: str) -> dict:
+    """Sign a checkpoint pinning every current record_hash of a ledger
+    whose early records predate strict signing (unsigned legacy records).
+
+    History is NOT rewritten: the original unsigned records stay as-is.
+    The signature attests only that these exact record hashes existed at
+    migration time; it cannot retroactively prove the unsigned records
+    were authentic when first written. Records appended after migration
+    must be strict-signed as usual.
+    """
+    _validate_seed(signing_seed)
+    recs = Ledger(ledger_path).records()
+    if not recs:
+        raise LedgerError("migration checkpoint over an empty ledger is meaningless")
+    pk = public_key_of(signing_seed)
+    cp = {"type": MIGRATION_CHECKPOINT_TYPE, "version": 1,
+          "ledger": Path(ledger_path).name,
+          "records": len(recs),
+          "head_hash": recs[-1]["record_hash"],
+          "record_hashes": [r["record_hash"] for r in recs],
+          "legacy_unsigned_records": sum(
+              1 for r in recs if not r.get("signature")),
+          "migrated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+          "provenance": provenance,
+          "attests": "record hashes unchanged since migrated_at; does NOT "
+                     "retroactively authenticate originally-unsigned records",
+          "signing_mode": "strict-signed",
+          "public_key": pk.hex(), "key_fingerprint": key_fingerprint(pk)}
+    cp["signature"] = ed25519.sign(signing_seed, canonical(
+        {k: v for k, v in cp.items()
+         if k not in ("signature", "public_key", "key_fingerprint")})).hex()
+    return cp
+
+
+def _validate_migration_checkpoint(cp: dict, trusted: set) -> list:
+    """Return error strings; empty means the checkpoint signature is valid
+    and (when keys are pinned) the signer is trusted."""
+    errors = []
+    if cp.get("type") != MIGRATION_CHECKPOINT_TYPE:
+        return [f"migration checkpoint: unexpected type {cp.get('type')!r}"]
+    sig, pk_hex = cp.get("signature"), cp.get("public_key")
+    if not sig or not pk_hex:
+        return ["migration checkpoint unsigned, rejected in strict mode"]
+    try:
+        pk = bytes.fromhex(pk_hex)
+        if trusted and pk not in trusted:
+            errors.append("migration checkpoint signer != pinned public key "
+                          f"(fingerprint {key_fingerprint(pk)})")
+        body = {k: v for k, v in cp.items()
+                if k not in ("signature", "public_key", "key_fingerprint")}
+        if not ed25519.verify(pk, canonical(body), bytes.fromhex(sig)):
+            errors.append("migration checkpoint signature invalid")
+    except (ValueError, KeyError) as exc:
+        errors.append(f"migration checkpoint malformed ({exc})")
+    if cp.get("records") != len(cp.get("record_hashes") or []):
+        errors.append("migration checkpoint records != len(record_hashes)")
+    return errors
+
+
 class Ledger:
     """Append-only evidence ledger.
 
@@ -219,14 +287,33 @@ class Ledger:
         return self.append(record)
 
     # ------------------------------------------------------- verification
+    def _discover_migration_checkpoint(self) -> dict | None:
+        """Find evidence/checkpoints/migration-*.json beside the ledger
+        (ledger at evidence/ledger/ledger.jsonl). Returns None if absent;
+        a malformed file raises so strict verify fails closed."""
+        cp_dir = self.path.parent.parent / "checkpoints"
+        if not cp_dir.is_dir():
+            return None
+        for f in sorted(cp_dir.glob("migration-*.json")):
+            return json.loads(f.read_text(encoding="utf-8"))
+        return None
+
     def verify(self, expected_public_key: bytes | None = None,
                trusted_public_keys: list[bytes] | None = None,
-               strict: bool | None = None) -> dict:
+               strict: bool | None = None,
+               migration_checkpoint: dict | None | str = "auto") -> dict:
         """Verify chain + signatures. Detects edited, deleted, replaced and
         reordered records (prev_hash linkage), bad signatures, unexpected
         signer keys, and (strict) unsigned records. Truncation of the tail
         is detected by comparing against a signed checkpoint/anchor —
-        see verify_against_checkpoint()."""
+        see verify_against_checkpoint().
+
+        migration_checkpoint: "auto" (default) discovers a signed
+        migration-*.json checkpoint beside the ledger; a dict uses it
+        directly; None disables legacy coverage. Covered legacy unsigned
+        records must match the checkpoint's pinned record_hashes exactly;
+        unsigned records beyond coverage, and unsigned-test records, are
+        still rejected in strict mode."""
         strict = self.strict if strict is None else strict
         trusted = set()
         if expected_public_key:
@@ -234,6 +321,15 @@ class Ledger:
         for k in trusted_public_keys or []:
             trusted.add(bytes(k))
         recs = self.records()
+        covered_hashes: list = []
+        migration_errors: list = []
+        if strict and migration_checkpoint is not None:
+            cp = (self._discover_migration_checkpoint()
+                  if migration_checkpoint == "auto" else migration_checkpoint)
+            if cp is not None:
+                migration_errors = _validate_migration_checkpoint(cp, trusted)
+                if not migration_errors:
+                    covered_hashes = list(cp.get("record_hashes") or [])
         prev = "0" * 64
         errors = []
         for i, rec in enumerate(recs):
@@ -252,7 +348,12 @@ class Ledger:
                 errors.append(f"record {i}: record_hash mismatch (content altered)")
             sig, pk_hex = rec.get("signature"), rec.get("public_key")
             if strict and (not sig or not pk_hex):
-                errors.append(f"record {i}: unsigned record rejected in strict mode")
+                legacy_covered = (
+                    i < len(covered_hashes)
+                    and rec.get("record_hash") == covered_hashes[i]
+                    and rec.get("signing_mode") != "unsigned-test")
+                if not legacy_covered:
+                    errors.append(f"record {i}: unsigned record rejected in strict mode")
             if rec.get("signing_mode") == "unsigned-test" and strict:
                 errors.append(f"record {i}: unsigned-test record rejected in strict mode")
             if sig and pk_hex:
@@ -269,8 +370,10 @@ class Ledger:
             elif sig or pk_hex:
                 errors.append(f"record {i}: signature/public_key incomplete")
             prev = rec.get("record_hash", prev)
+        errors = migration_errors + errors
         return {"records": len(recs), "valid": not errors, "errors": errors,
-                "head_hash": prev, "strict": strict}
+                "head_hash": prev, "strict": strict,
+                "legacy_covered_records": min(len(covered_hashes), len(recs))}
 
     # ------------------------------------------------- checkpoint / anchor
     def checkpoint(self) -> dict:
