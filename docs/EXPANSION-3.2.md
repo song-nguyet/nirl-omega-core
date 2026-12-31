@@ -62,6 +62,13 @@ the ledger to verify.
 ## CLI
 - `nirl-omega verify [--ledger PATH]` -> JSON verify result, exit 1 if invalid.
 - `nirl-omega engines` -> engine registry JSON.
+- `nirl-omega anchor --ledger PATH --seed PATH --url URL` -> sign checkpoint and
+  publish via `HttpAnchorSink` (token from `NIRL_ANCHOR_TOKEN` env); exit 1 on failure.
+
+## Dashboard
+`scripts/build_dashboard.py` now exposes `build_dashboard(root)` and renders
+engines count, 15 layers, 60 logical institutes (17 tested / 43 proposed),
+evidence count, strict ledger validity and head hash from real data.
 
 ## Verification
 - `pytest -q` -> 106 passed, 1 skipped (local Python 3.14 + numpy 2.5.5 +

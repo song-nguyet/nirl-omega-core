@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 
 
 def main(argv=None) -> int:
@@ -18,6 +19,14 @@ def main(argv=None) -> int:
     verify_p = sub.add_parser("verify", help="strictly verify the evidence ledger")
     verify_p.add_argument("--ledger", default="evidence/ledger/ledger.jsonl",
                           help="path to the evidence ledger JSONL file")
+    anchor_p = sub.add_parser(
+        "anchor", help="sign a ledger checkpoint and publish it to an HTTP anchor")
+    anchor_p.add_argument("--ledger", default="evidence/ledger/ledger.jsonl",
+                          help="path to the signed evidence ledger JSONL file")
+    anchor_p.add_argument("--seed", required=True,
+                          help="path to the 0600 Ed25519 signing seed file (outside repo)")
+    anchor_p.add_argument("--url", required=True,
+                          help="HTTPS anchor endpoint (loopback HTTP allowed for dev)")
     args = ap.parse_args(argv)
     if args.cmd == "run":
         from .runner import main as run_main
@@ -45,6 +54,16 @@ def main(argv=None) -> int:
         result = Ledger(args.ledger).verify()
         print(json.dumps(result, indent=1, default=str))
         return 0 if result.get("valid") else 1
+    elif args.cmd == "anchor":
+        from .ledger import HttpAnchorSink, Ledger, LedgerError, load_seed_file
+        try:
+            seed = load_seed_file(args.seed)
+            ledger = Ledger(args.ledger, signing_seed=seed)
+            checkpoint = ledger.publish_anchor(HttpAnchorSink(args.url))
+        except (LedgerError, OSError, ValueError) as exc:
+            print(json.dumps({"status": "FAILED", "error": str(exc)}), file=sys.stderr)
+            return 1
+        print(json.dumps(checkpoint, indent=1, default=str))
     return 0
 
 

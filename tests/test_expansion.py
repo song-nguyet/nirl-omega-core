@@ -269,3 +269,61 @@ def test_friedmann_age_uses_numpy2_safe_trapezoid():
     r = cosmology_friedmann()
     assert r["status"] == "PASS"
     assert 13.5 < r["result"]["age_gyr"] < 14.1
+
+
+# ---------------------------------------------------------------- anchor CLI
+def test_cli_anchor_publishes_checkpoint(tmp_path, capsys, monkeypatch):
+    _AnchorHandler.stored = []
+    _AnchorHandler.auth_seen = []
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), _AnchorHandler)
+    port = srv.server_address[1]
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    try:
+        from nirl_omega.cli import main
+        from nirl_omega.ledger import save_seed_file
+        seed = generate_seed()
+        seed_path = save_seed_file(tmp_path / "seed.hex", seed)
+        lp = tmp_path / "l.jsonl"
+        led = Ledger(lp, signing_seed=seed)
+        led.append(REC)
+        led.append({**REC, "claim_id": "c2", "raw_result": {"v": 2}})
+        monkeypatch.setenv("NIRL_ANCHOR_TOKEN", "env-anchor-token")
+        rc = main(["anchor", "--ledger", str(lp), "--seed", str(seed_path),
+                   "--url", f"http://127.0.0.1:{port}/anchor"])
+        assert rc == 0
+        out = json.loads(capsys.readouterr().out)
+        assert out["head_hash"] == led.head_hash() and out["records"] == 2
+        assert _AnchorHandler.auth_seen == ["Bearer env-anchor-token"]
+        assert _AnchorHandler.stored[-1]["head_hash"] == led.head_hash()
+        # missing seed file fails closed with exit code 1
+        rc = main(["anchor", "--ledger", str(lp), "--seed", str(tmp_path / "no.hex"),
+                   "--url", f"http://127.0.0.1:{port}/anchor"])
+        assert rc == 1
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+# ---------------------------------------------------------------- dashboard
+def test_dashboard_builds_from_real_data(tmp_path):
+    import importlib.util
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location(
+        "build_dashboard", root / "scripts" / "build_dashboard.py")
+    mod = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(mod)
+    (tmp_path / "evidence" / "ledger").mkdir(parents=True)
+    led = Ledger(tmp_path / "evidence" / "ledger" / "ledger.jsonl",
+                 signing_seed=generate_seed())
+    led.append(REC)
+    info = mod.build_dashboard(tmp_path)
+    assert info["institutes"] == 31
+    assert info["engines"] == 26
+    assert info["evidence_records"] == 1
+    assert info["ledger_valid"] is True
+    page = (tmp_path / "frontend" / "dashboard" / "index.html").read_text()
+    assert "Engines: 26" in page and "Ledger valid: True" in page
+    assert "Ledger head:" in page

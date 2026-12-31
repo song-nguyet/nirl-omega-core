@@ -61,7 +61,7 @@ pytest -q && ruff check . && mypy nirl_omega && bandit -r nirl_omega -ll
   ledger (local hash chain is not tamper-proof without anchoring).
 - External anchoring via `HttpAnchorSink` (HTTPS, bearer token, fail-closed;
   configured endpoint NOT_RUN until an operator provides one); CLI
-  `nirl-omega verify` and `nirl-omega engines`.
+  `nirl-omega verify`, `nirl-omega engines`, and `nirl-omega anchor`.
 
 ## Planned / NOT_RUN (honest)
 
