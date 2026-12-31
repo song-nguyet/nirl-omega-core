@@ -62,6 +62,7 @@ from .infinity import (
     validate_registries,
     verify_protocols,
 )
+from .ingestion import IngestionStore
 from .institutes import INSTITUTES, get_institute, validate_institutes
 from .ledger import Ledger
 from .report import build_report
@@ -314,6 +315,8 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
     world_models: dict[str, WorldModel] = {}
     kalman_filters: dict[str, KalmanFilter] = {}
     observatory = CivilizationObservatory()
+    ingest_store = (IngestionStore(db_path=fabric_db_path) if fabric_db_path
+                    else IngestionStore())
     if state_store is not None:
         for row in state_store.all_state("workflow"):
             project = ResearchProject.from_dict(row["payload"])
@@ -345,6 +348,7 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
     app.state.world_models = world_models
     app.state.kalman_filters = kalman_filters
     app.state.observatory = observatory
+    app.state.ingestion = ingest_store
     app.state.ledger_path = resolved_ledger
     app.state.fabric_db_path = fabric_db_path
 
@@ -876,6 +880,30 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
             raise HTTPException(status_code=422,
                                 detail="public_key_hex is not valid hex") from exc
         return verify_bundle(body.records, expected_public_key=pk)
+
+    @app.get(f"{API_PREFIX}/ingestion", dependencies=auth)
+    def list_ingestion(connector: str | None = None):
+        entries = ingest_store.list_entries(connector=connector)
+        return {"count": len(entries), "entries": entries,
+                "verification": ingest_store.verify_all(connector=connector)}
+
+    @app.get(f"{API_PREFIX}/ingestion/{{ingest_id}}", dependencies=auth)
+    def get_ingestion(ingest_id: str):
+        try:
+            entry = ingest_store.get_entry(ingest_id)
+        except KeyError:
+            raise HTTPException(status_code=404, detail="ingest entry not found")
+        return {**entry, "verification": ingest_store.verify_entry(entry)}
+
+    @app.get(f"{API_PREFIX}/ingestion/{{ingest_id}}/replay", dependencies=auth)
+    def replay_ingestion(ingest_id: str):
+        try:
+            entry = ingest_store.get_entry(ingest_id)
+            return ingest_store.replay_offline(entry)
+        except KeyError:
+            raise HTTPException(status_code=404, detail="ingest entry not found")
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
 
     @app.get(f"{API_PREFIX}/audit", dependencies=auth)
     def list_audit_events(limit: int = 100,

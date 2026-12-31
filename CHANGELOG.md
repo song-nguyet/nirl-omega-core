@@ -1,5 +1,19 @@
 # Changelog
 
+## v3.15.0 — 2026-12-31 (Federation ingestion cache with offline replay)
+- New `nirl_omega/ingestion.py`: `IngestionStore` caches fetched connector
+  records with `record_sha256` + `entry_sha256` (hash-sealed envelope),
+  `store_record`, `ingest(connector)` (real federation fetch), `get_entry`,
+  `list_entries(connector)`, `verify_entry`, `verify_all`,
+  `replay_offline(entry)` (verifies integrity and labels replay as NOT a
+  fresh network fetch); durable via DurableStore namespace `ingestion`.
+- CLI: `ingest --connector|--input JSON [--db]`, `ingest-list`, `ingest-verify`,
+  `ingest-replay --id`.
+- API: `GET /api/v1/ingestion`, `GET /api/v1/ingestion/{id}`,
+  `GET /api/v1/ingestion/{id}/replay` (bearer auth).
+- Tests: +4 (157 passed, 1 skipped full suite). Docs:
+  `docs/FEDERATION-INGESTION.md`.
+
 ## v3.14.0 — 2026-12-31 (Batch research campaign runner)
 - New `nirl_omega/campaign.py`: `run_campaign(spec, ledger_path,
   signing_seed, campaign_name, bundle_path, report_path, db_path)` validates

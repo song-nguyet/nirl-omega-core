@@ -63,6 +63,18 @@ def main(argv=None) -> int:
     rep.add_argument("--ledger", default="evidence/ledger/ledger.jsonl")
     rep.add_argument("--db", default=None, help="optional SQLite runtime/fabric db path")
     rep.add_argument("--out", default=None, help="write Markdown report to this path")
+    ig = sub.add_parser("ingest", help="fetch or import a federation record into the ingestion cache")
+    ig.add_argument("--connector", default=None)
+    ig.add_argument("--input", default=None, help="JSON file with a fetched record")
+    ig.add_argument("--db", default=None)
+    igl = sub.add_parser("ingest-list", help="list cached ingestion entries")
+    igl.add_argument("--db", default=None)
+    igl.add_argument("--connector", default=None)
+    igv = sub.add_parser("ingest-verify", help="verify cached ingestion entries")
+    igv.add_argument("--db", default=None)
+    igr = sub.add_parser("ingest-replay", help="replay a cached entry offline")
+    igr.add_argument("--db", default=None)
+    igr.add_argument("--id", required=True)
     av = sub.add_parser("audit-verify",
                         help="verify an API audit log JSONL hash chain")
     av.add_argument("--log", required=True)
@@ -173,6 +185,45 @@ def main(argv=None) -> int:
                 out = run_experiment(args.name, args.seed)
         except (LedgerError, OSError, ValueError, TypeError) as exc:
             print(json.dumps({"status": "FAILED", "error": str(exc)}), file=sys.stderr)
+            return 1
+        print(json.dumps(out, indent=1, default=str))
+    elif args.cmd == "ingest":
+        from .ingestion import IngestionStore
+        try:
+            store = IngestionStore(db_path=args.db)
+            if args.input:
+                with open(args.input, encoding="utf-8") as fh:
+                    record = json.load(fh)
+                out = store.store_record(record)
+            elif args.connector:
+                out = store.ingest(args.connector)
+            else:
+                raise ValueError("either --connector or --input is required")
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            print(json.dumps({"status": "FAILED", "error": str(exc)}),
+                  file=sys.stderr)
+            return 1
+        print(json.dumps(out, indent=1, default=str))
+    elif args.cmd == "ingest-list":
+        from .ingestion import IngestionStore
+        entries = IngestionStore(db_path=args.db).list_entries(
+            connector=args.connector)
+        print(json.dumps({"count": len(entries), "entries": entries},
+                         indent=1, default=str))
+    elif args.cmd == "ingest-verify":
+        from .ingestion import IngestionStore
+        result = IngestionStore(db_path=args.db).verify_all()
+        print(json.dumps(result, indent=1))
+        return 0 if result.get("valid") else 1
+    elif args.cmd == "ingest-replay":
+        from .ingestion import IngestionStore
+        try:
+            store = IngestionStore(db_path=args.db)
+            entry = store.get_entry(args.id)
+            out = store.replay_offline(entry)
+        except (KeyError, ValueError) as exc:
+            print(json.dumps({"status": "FAILED", "error": str(exc)}),
+                  file=sys.stderr)
             return 1
         print(json.dumps(out, indent=1, default=str))
     elif args.cmd == "audit-verify":
