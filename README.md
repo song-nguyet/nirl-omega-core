@@ -75,7 +75,7 @@ quantum backends, external E4 reproduction.
 See `docs/ACCEPTANCE-V2-OMEGA-CORE.md` for per-item acceptance with
 test commands and actual results, and `docs/IMPLEMENTATION-REPORT.md`.
 
-## NIRL Ω∞ (v3.0.0+, current v3.11.0)
+## NIRL Ω∞ (v3.0.0+, current v3.12.0)
 15 layers, 60 logical institutes, 26 tested intelligence engines, 12 scales,
 22-step workflow, Evidence Constitution, Knowledge Fabric, Scientific Memory,
 Independent Science Network, governance risk gates, World Model v0
@@ -91,7 +91,8 @@ Civilization Observatory v0 (descriptive longitudinal indicators). See
 `docs/RESEARCH-PIPELINE.md` (end-to-end workflow/lab/ledger/fabric/memory
 pipeline), `docs/KALMAN-FILTER.md` (World Model v1 full-covariance Kalman
 filter), `docs/OBSERVATORY-ANALYTICS.md` (long-horizon observatory stats) and
-`docs/INSTITUTE-PROTOCOLS.md` (60 logical institute protocol registry).
+`docs/INSTITUTE-PROTOCOLS.md` (60 logical institute protocol registry) and
+`docs/AUDIT-LOG.md` (persistent hash-chained API audit log).
 No AGI/ASI/discovery claims; implemented/tested/verified/proposed separated.
 Note: top-level `agents/`, `adapters/`, `backend/`, `core/`, `institutes/`
 are mount-point placeholders (README + `__init__.py`); implementation lives

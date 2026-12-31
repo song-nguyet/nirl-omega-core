@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.12.0 — 2026-12-31 (Persistent hash-chained API audit log)
+- `AuditLog` reloads existing JSONL on startup, validates/continues the
+  SHA-256 hash chain, and fails closed on malformed JSON or a tampered chain.
+- API: `create_app(audit_log_path=...)` / `NIRL_AUDIT_LOG` persists API audit
+  events across restarts; health endpoint polling is not audited.
+- New RBAC permission `view_audit` (reviewer/admin) and endpoint
+  `GET /api/v1/audit?limit=100` returning events + chain validity.
+- CLI: `nirl-omega audit-verify --log PATH` (exit 1 on missing/invalid).
+- Tests: +3 (146 passed, 1 skipped full suite). Docs:
+  `docs/AUDIT-LOG.md`.
+
 ## v3.11.0 — 2026-12-31 (60 logical institute protocol registry)
 - New `nirl_omega/infinity/protocols.py`: deterministic, hash-sealed protocol
   scaffold for all 60 logical institutes (division methodology, falsification

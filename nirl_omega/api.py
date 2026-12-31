@@ -16,7 +16,9 @@ Auth contract (explicit):
   agents/datasets/models have no runtime registry yet and honestly return
   empty + NOT_RUN instead of fabricated entries. Deterministic lab
   experiments live under /api/v1/labs/experiments/*. GET /api/v1/report
-  returns the integrated audit report (JSON).
+  returns the integrated audit report (JSON). GET /api/v1/audit returns the
+  hash-chained audit log (reviewer/admin); audit_log_path / NIRL_AUDIT_LOG
+  persists it across restarts.
 - Errors are generic JSON; stack traces/internals are never leaked.
 """
 from __future__ import annotations
@@ -243,14 +245,18 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
                rate_limit: int | None = None,
                rate_window_seconds: int | None = None,
                fabric_db_path: str | None = None,
-               ledger_path: str | None = None) -> FastAPI:
+               ledger_path: str | None = None,
+               audit_log_path: str | None = None) -> FastAPI:
     configured_token = token if token is not None else os.environ.get("NIRL_API_TOKEN")
     limit = rate_limit or RESOURCE_LIMITS["rate_limit_requests"]
     window = rate_window_seconds or RESOURCE_LIMITS["rate_limit_window_seconds"]
 
     app = FastAPI(title="NIRL Omega Core API", version=__version__)
     db = Database(db_path)
-    audit = AuditLog()
+    resolved_audit_path = (audit_log_path if audit_log_path is not None
+                           else os.environ.get("NIRL_AUDIT_LOG"))
+    audit = (AuditLog(path=Path(resolved_audit_path))
+             if resolved_audit_path else AuditLog())
     hits: dict[str, deque] = defaultdict(deque)
     fabric = KnowledgeFabric(db_path=fabric_db_path) if fabric_db_path else KnowledgeFabric()
     memory = ScientificMemory(db_path=fabric_db_path) if fabric_db_path else ScientificMemory()
@@ -307,9 +313,11 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
                                     content={"error": "rate limit exceeded"})
             bucket.append(now)
         response = await call_next(request)
-        audit.record(request.client.host if request.client else "unknown",
-                     f"{request.method} {request.url.path}", "",
-                     "ok" if response.status_code < 400 else f"http_{response.status_code}")
+        if request.url.path != f"{API_PREFIX}/health":
+            audit.record(request.client.host if request.client else "unknown",
+                         f"{request.method} {request.url.path}", "",
+                         "ok" if response.status_code < 400
+                         else f"http_{response.status_code}")
         return response
 
     @app.exception_handler(Exception)
@@ -800,6 +808,14 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
             raise HTTPException(status_code=422,
                                 detail="public_key_hex is not valid hex") from exc
         return verify_bundle(body.records, expected_public_key=pk)
+
+    @app.get(f"{API_PREFIX}/audit", dependencies=auth)
+    def list_audit_events(limit: int = 100,
+                          role: str = Depends(require_role("view_audit"))):
+        limit = max(1, min(limit, 1000))
+        events = audit.events()
+        return {"count": len(events), "events": events[-limit:],
+                "chain": audit.verify_chain()}
 
     @app.get(f"{API_PREFIX}/report", dependencies=auth)
     def research_report():

@@ -1,0 +1,28 @@
+# Persistent Hash-Chained API Audit Log (v3.12.0)
+
+## AuditLog
+`nirl_omega/security.py::AuditLog` appends JSONL events chained by
+`prev_hash` + SHA-256 `event_hash`. With `path` set:
+- Existing log is loaded on startup and chain-verified; malformed JSON,
+  non-object lines or a broken/tampered chain raise `ValueError` (fail closed).
+- New events continue the chain (append-only).
+- `verify_chain()` returns `{events, valid, errors}`.
+
+## API
+- Configure persistence with `create_app(audit_log_path=...)` or env
+  `NIRL_AUDIT_LOG`.
+- Middleware audits every non-health request (rate-limit rejects included);
+  `GET /api/v1/health` polling is not logged.
+- `GET /api/v1/audit?limit=100` requires role `reviewer` or `admin`
+  (permission `view_audit`); returns `{count, events, chain}` (limit clamped
+  1..1000). Viewer role gets 403, missing token 401.
+- App startup fails closed if the configured audit log is tampered.
+
+## CLI
+`nirl-omega audit-verify --log PATH` -> prints chain verification JSON,
+exit 1 if missing or invalid.
+
+## Tests
+`tests/test_audit_persistence.py`: reload/continue chain, tamper and
+malformed JSON fail-closed, API persistence across restart + RBAC + limit,
+tampered log failing app startup, CLI verify valid/tampered/missing.

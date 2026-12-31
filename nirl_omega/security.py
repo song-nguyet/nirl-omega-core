@@ -81,6 +81,7 @@ PERMISSIONS = {
     "create_experiment": "researcher",
     "submit_evidence": "researcher",
     "review": "reviewer",
+    "view_audit": "reviewer",
     "admin": "admin",
     "backup": "admin",
     "restore": "admin",
@@ -200,6 +201,26 @@ class AuditLog:
         if self.path is not None:
             self.path = Path(self.path)
             self.path.parent.mkdir(parents=True, exist_ok=True)
+            if self.path.is_file():
+                events = []
+                for i, line in enumerate(
+                        self.path.read_text(encoding="utf-8").splitlines()):
+                    if not line.strip():
+                        continue
+                    try:
+                        ev = json.loads(line)
+                    except ValueError as exc:
+                        raise ValueError(
+                            f"audit log line {i + 1}: invalid JSON ({exc})") from exc
+                    if not isinstance(ev, dict):
+                        raise TypeError(f"audit log line {i + 1}: not an object")
+                    events.append(ev)
+                self._events = events
+                check = self.verify_chain()
+                if not check["valid"]:
+                    raise ValueError(
+                        "audit log hash chain invalid on load: " +
+                        "; ".join(check["errors"][:5]))
 
     def record(self, actor: str, action: str, resource: str = "",
                outcome: str = "ok", detail: dict | None = None) -> dict:

@@ -63,6 +63,9 @@ def main(argv=None) -> int:
     rep.add_argument("--ledger", default="evidence/ledger/ledger.jsonl")
     rep.add_argument("--db", default=None, help="optional SQLite runtime/fabric db path")
     rep.add_argument("--out", default=None, help="write Markdown report to this path")
+    av = sub.add_parser("audit-verify",
+                        help="verify an API audit log JSONL hash chain")
+    av.add_argument("--log", required=True)
     i60 = sub.add_parser("institutes60",
                          help="list 60 logical institute protocol scaffolds")
     i60.add_argument("--id", default=None, help="one institute id, e.g. INST-01")
@@ -162,6 +165,22 @@ def main(argv=None) -> int:
             print(json.dumps({"status": "FAILED", "error": str(exc)}), file=sys.stderr)
             return 1
         print(json.dumps(out, indent=1, default=str))
+    elif args.cmd == "audit-verify":
+        from .security import AuditLog
+        if not Path(args.log).is_file():
+            print(json.dumps({"valid": False,
+                              "errors": ["audit log file not found"]}),
+                  file=sys.stderr)
+            return 1
+        try:
+            log = AuditLog(path=args.log)
+        except ValueError as exc:
+            print(json.dumps({"valid": False, "errors": [str(exc)]}),
+                  file=sys.stderr)
+            return 1
+        result = log.verify_chain()
+        print(json.dumps(result, indent=1))
+        return 0 if result.get("valid") else 1
     elif args.cmd == "institutes60":
         from .infinity.protocols import PROTOCOLS, get_protocol, verify_protocols
         if args.id:
