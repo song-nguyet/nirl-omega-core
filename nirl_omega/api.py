@@ -15,7 +15,8 @@ Auth contract (explicit):
   in SQLite across restarts; without it runtime state is in-memory only.
   agents/datasets/models have no runtime registry yet and honestly return
   empty + NOT_RUN instead of fabricated entries. Deterministic lab
-  experiments live under /api/v1/labs/experiments/*.
+  experiments live under /api/v1/labs/experiments/*. GET /api/v1/report
+  returns the integrated audit report (JSON).
 - Errors are generic JSON; stack traces/internals are never leaked.
 """
 from __future__ import annotations
@@ -53,6 +54,7 @@ from .infinity import (
 )
 from .institutes import INSTITUTES, get_institute, validate_institutes
 from .ledger import Ledger
+from .report import build_report
 from .reproduce import EXPERIMENTS, reproduce, run_experiment
 from .security import RESOURCE_LIMITS, SECURE_DEFAULTS, AuditLog, check_permission
 
@@ -253,6 +255,7 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
     app.state.world_models = world_models
     app.state.observatory = observatory
     app.state.ledger_path = resolved_ledger
+    app.state.fabric_db_path = fabric_db_path
 
     # -- middleware: rate limiting + audit logging ---------------------------
     @app.middleware("http")
@@ -674,6 +677,11 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
             raise HTTPException(status_code=422,
                                 detail="public_key_hex is not valid hex") from exc
         return verify_bundle(body.records, expected_public_key=pk)
+
+    @app.get(f"{API_PREFIX}/report", dependencies=auth)
+    def research_report():
+        return build_report(ledger_path=resolved_ledger,
+                            db_path=app.state.fabric_db_path)
 
     @app.get(f"{API_PREFIX}/ledger/verify", dependencies=auth)
     def ledger_verify():

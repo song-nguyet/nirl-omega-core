@@ -1,5 +1,20 @@
 # Changelog
 
+## v3.7.0 — 2026-12-31 (Integrated research report + reproducibility audit)
+- New `nirl_omega/report.py`: `build_report(ledger_path, db_path, root)`
+  collects institute validation, registry honesty counts (15 layers, 60
+  logical institutes 17 tested/43 proposed, 26 engines), strict ledger
+  verification with status/level counts, reproducibility rerun audit of every
+  ledger record carrying experiment/seed/result_sha256, durable runtime
+  snapshot (fabric nodes/edges, memory, workflow/world-model validity,
+  observatory summary) and explicit limitations (E4 NOT_RUN, etc.).
+- `render_markdown(report)` / `write_markdown`, deterministic JSON output.
+- CLI: `nirl-omega report [--ledger PATH] [--db PATH] [--out REPORT.md]`.
+- API: `GET /api/v1/report` (bearer auth; uses configured ledger path and
+  optional fabric db path).
+- Tests: +3 (130 passed, 1 skipped full suite). Docs:
+  `docs/RESEARCH-REPORT.md`.
+
 ## v3.6.0 — 2026-12-31 (Reproducibility runner + signed E1 lab evidence)
 - New `nirl_omega/reproduce.py`: registry of 13 deterministic simulation labs,
   `run_experiment(name, seed)` with canonical sha256 result hash +

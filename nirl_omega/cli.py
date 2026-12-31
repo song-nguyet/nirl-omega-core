@@ -59,6 +59,10 @@ def main(argv=None) -> int:
     rp.add_argument("name")
     rp.add_argument("--seed", type=int, default=0)
     rp.add_argument("--expected", required=True, help="expected 64-char sha256 digest")
+    rep = sub.add_parser("report", help="build integrated research report (JSON or Markdown)")
+    rep.add_argument("--ledger", default="evidence/ledger/ledger.jsonl")
+    rep.add_argument("--db", default=None, help="optional SQLite runtime/fabric db path")
+    rep.add_argument("--out", default=None, help="write Markdown report to this path")
     args = ap.parse_args(argv)
     if args.cmd == "run":
         from .runner import main as run_main
@@ -144,6 +148,24 @@ def main(argv=None) -> int:
             print(json.dumps({"status": "FAILED", "error": str(exc)}), file=sys.stderr)
             return 1
         print(json.dumps(out, indent=1, default=str))
+    elif args.cmd == "report":
+        from .report import build_report, report_json, write_markdown
+        try:
+            report = build_report(ledger_path=args.ledger, db_path=args.db)
+            if args.out:
+                out_path = write_markdown(report, args.out)
+                led = report["ledger"]
+                summary = {"status": "WROTE", "report": str(out_path),
+                           "ledger_valid": led["verify"].get("valid"),
+                           "records": led["records"],
+                           "reproduced": led["reproducibility"]["reproduced"],
+                           "not_reproduced": led["reproducibility"]["failed"]}
+                print(json.dumps(summary))
+            else:
+                print(report_json(report))
+        except (OSError, ValueError, TypeError) as exc:
+            print(json.dumps({"status": "FAILED", "error": str(exc)}), file=sys.stderr)
+            return 1
     elif args.cmd == "reproduce":
         from .reproduce import reproduce
         try:
