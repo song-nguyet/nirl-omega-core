@@ -21,5 +21,6 @@
 
 Not achieved / NOT_RUN: E4 independent reproduction (needs unaffiliated
 party), Lean/Z3 formal proof, GPU/HPC/cloud execution, Android physical
-device, civilization intelligence layer (proposed), world model (proposed).
+device, civilization intelligence layer (proposed; observatory v0 is
+descriptive only), predictive world model (v0 is a minimal state tracker).
 No AGI/ASI or discovery claims are made.

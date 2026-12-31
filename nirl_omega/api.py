@@ -38,9 +38,11 @@ from .infinity import (
     LAYERS,
     SCALE_RECORDS,
     WORKFLOW_STEPS,
+    CivilizationObservatory,
     KnowledgeFabric,
     ResearchProject,
     ScientificMemory,
+    WorldModel,
     governance_gate,
     validate_registries,
 )
@@ -135,6 +137,37 @@ class GovernanceGateIn(BaseModel):
     human_approved: bool = False
 
 
+class WorldModelIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    states: list[dict] = Field(default_factory=list, max_length=100)
+
+
+class WorldObserveIn(BaseModel):
+    name: str = Field(min_length=1, max_length=128)
+    value: float
+    observation_variance: float = Field(gt=0)
+    provenance: str = Field(min_length=1, max_length=1000)
+
+
+class WorldPredictIn(BaseModel):
+    transition: dict[str, dict[str, float]]
+    process_noise: dict[str, float] = Field(default_factory=dict)
+    provenance: str = Field(min_length=1, max_length=1000)
+
+
+class IndicatorIn(BaseModel):
+    indicator_id: str = Field(min_length=1, max_length=128)
+    name: str = Field(min_length=1, max_length=200)
+    unit: str = Field(default="", max_length=64)
+    provenance: str = Field(min_length=1, max_length=1000)
+
+
+class ObservationIn(BaseModel):
+    year: int = Field(ge=1, le=9999)
+    value: float
+    source: str = Field(min_length=1, max_length=1000)
+
+
 def _json_safe(value):
     """Convert numpy scalars/arrays from engine results into JSON types."""
     if isinstance(value, dict):
@@ -169,6 +202,8 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
     fabric = KnowledgeFabric(db_path=fabric_db_path) if fabric_db_path else KnowledgeFabric()
     memory = ScientificMemory(db_path=fabric_db_path) if fabric_db_path else ScientificMemory()
     workflows: dict[str, ResearchProject] = {}
+    world_models: dict[str, WorldModel] = {}
+    observatory = CivilizationObservatory()
     resolved_ledger = (Path(ledger_path) if ledger_path
                        else Path(os.environ.get("NIRL_LEDGER_PATH",
                                                 "evidence/ledger/ledger.jsonl")))
@@ -178,6 +213,8 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
     app.state.fabric = fabric
     app.state.memory = memory
     app.state.workflows = workflows
+    app.state.world_models = world_models
+    app.state.observatory = observatory
     app.state.ledger_path = resolved_ledger
 
     # -- middleware: rate limiting + audit logging ---------------------------
@@ -467,6 +504,94 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
                                               body.reviewer, body.proposer)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
+
+    # -- World Model v0 / Civilization Observatory v0 ---------------------------
+    @app.post(f"{API_PREFIX}/infinity/world-model", status_code=201,
+              dependencies=auth)
+    def create_world_model(body: WorldModelIn,
+                           role: str = Depends(require_role("create_experiment"))):
+        try:
+            wm = WorldModel(body.name)
+            for st in body.states:
+                wm.set_state(st["name"], st["mean"], st["variance"],
+                             st.get("provenance", ""))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        world_models[wm.model_id] = wm
+        return wm.snapshot()
+
+    @app.get(f"{API_PREFIX}/infinity/world-model/{{model_id}}", dependencies=auth)
+    def get_world_model(model_id: str):
+        wm = world_models.get(model_id)
+        if wm is None:
+            raise HTTPException(status_code=404, detail="world model not found")
+        return wm.snapshot()
+
+    @app.post(f"{API_PREFIX}/infinity/world-model/{{model_id}}/predict",
+              dependencies=auth)
+    def predict_world_model(model_id: str, body: WorldPredictIn,
+                            role: str = Depends(require_role("create_experiment"))):
+        wm = world_models.get(model_id)
+        if wm is None:
+            raise HTTPException(status_code=404, detail="world model not found")
+        try:
+            wm.predict(body.transition, body.process_noise, provenance=body.provenance)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        return wm.snapshot()
+
+    @app.post(f"{API_PREFIX}/infinity/world-model/{{model_id}}/observe",
+              dependencies=auth)
+    def observe_world_model(model_id: str, body: WorldObserveIn,
+                            role: str = Depends(require_role("create_experiment"))):
+        wm = world_models.get(model_id)
+        if wm is None:
+            raise HTTPException(status_code=404, detail="world model not found")
+        try:
+            wm.observe(body.name, body.value, body.observation_variance,
+                       provenance=body.provenance)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        return wm.snapshot()
+
+    @app.post(f"{API_PREFIX}/infinity/observatory/indicators",
+              status_code=201, dependencies=auth)
+    def add_observatory_indicator(body: IndicatorIn,
+                                  role: str = Depends(require_role("create_experiment"))):
+        try:
+            return observatory.add_indicator(body.indicator_id, body.name,
+                                             body.unit, body.provenance)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+
+    @app.post(f"{API_PREFIX}/infinity/observatory/indicators/{{indicator_id}}/observations",
+              status_code=201, dependencies=auth)
+    def add_observatory_observation(indicator_id: str, body: ObservationIn,
+                                    role: str = Depends(require_role("create_experiment"))):
+        try:
+            return observatory.record(indicator_id, body.year, body.value,
+                                      body.source)
+        except KeyError:
+            raise HTTPException(status_code=404, detail="indicator not found")
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+
+    @app.get(f"{API_PREFIX}/infinity/observatory/indicators/{{indicator_id}}",
+             dependencies=auth)
+    def get_observatory_indicator(indicator_id: str):
+        if indicator_id not in observatory.indicators:
+            raise HTTPException(status_code=404, detail="indicator not found")
+        return {"indicator": observatory.indicators[indicator_id],
+                "series": observatory.series(indicator_id),
+                "trend": observatory.trend(indicator_id)}
+
+    @app.get(f"{API_PREFIX}/infinity/observatory/composite", dependencies=auth)
+    def observatory_composite(year: int):
+        return observatory.composite(year)
+
+    @app.get(f"{API_PREFIX}/infinity/observatory/summary", dependencies=auth)
+    def observatory_summary():
+        return observatory.summary()
 
     @app.get(f"{API_PREFIX}/ledger/verify", dependencies=auth)
     def ledger_verify():

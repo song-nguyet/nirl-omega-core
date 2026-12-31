@@ -1,5 +1,22 @@
 # Changelog
 
+## v3.3.0 — 2026-12-31 (World Model v0 + Civilization Observatory v0)
+- World Model v0 (`nirl_omega/infinity/world_model.py`): diagonal-Gaussian
+  belief tracker (prior, linear transition with process noise, Gaussian
+  observation update), hash-chained provenance history, snapshot copies.
+  Honest scope: small state estimator, NOT a predictive world simulator.
+- Civilization Observatory v0 (`nirl_omega/infinity/observatory.py`):
+  provenance-required indicator registry, immutable per-year observations,
+  Theil-Sen descriptive trend, min-max composite (NOT_RUN when no data),
+  weighted components. Descriptive only, no synthetic observations.
+- API: world-model create/get/predict/observe and observatory
+  indicators/observations/get/composite/summary endpoints (RBAC writes).
+- Registers both foundations as `tested` in `FOUNDATIONS`
+  (`world_model`, `civilization_observatory`); layer L14 civilization
+  intelligence remains proposed.
+- Tests: +5 (113 passed, 1 skipped full suite). Docs:
+  `docs/WORLD-MODEL-OBSERVATORY.md`.
+
 ## v3.2.0 — 2026-12-31 (Big Universe expansion)
 - 6 new measured engines (20 -> 26): bootstrap CI, Benjamini-Hochberg
   multiple testing, OLS regression, graph metrics, Beta-Binomial Bayesian

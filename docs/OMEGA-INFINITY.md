@@ -41,8 +41,10 @@ full-ledger rewrite; signed checkpoints + external anchoring interface exist.
 ## 60 institutes / 12 scales / 10 foundations
 60 logical institutes in 6 divisions (17 tested, 43 proposed — honest
 capability), 12 research scales (cross-scale links are hypotheses, not
-proof), 10 foundation systems (8 implemented/tested, 2 proposed:
-world model, civilization observatory).
+proof), 10 foundation systems (all have code + tests; World Model v0 is a
+small diagonal-Gaussian state tracker and Civilization Observatory v0 is a
+descriptive indicator store — neither is a predictive civilization model;
+full civilization intelligence layer L14 remains proposed).
 
 ## 26 engines
 All implemented and unit-tested with measured synthetic results:

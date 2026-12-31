@@ -1,7 +1,8 @@
-"""NIRL Omega-Infinity (v3.0.0): 15 layers, 60 institutes, 20 engines,
+"""NIRL Omega-Infinity (v3.2.0): 15 layers, 60 institutes, 26 engines,
 12 scales, 10 foundation systems. Implemented/tested/verified/proposed
 are kept separate; no AGI/ASI/discovery claims."""
 from .engines import ENGINE_META, ENGINES
+from .observatory import CivilizationObservatory
 from .registries import (
                          ECOSYSTEM_DECISION,
                          FOUNDATION_SYSTEMS,
@@ -26,6 +27,7 @@ from .systems import (
                          ontology_map,
                          validate_evidence_constitution,
 )
+from .world_model import WorldModel
 
 __all__ = [
                          "AGENT_ROLES_INF",
@@ -39,12 +41,14 @@ __all__ = [
                          "RISK_POLICIES",
                          "SCALE_RECORDS",
                          "WORKFLOW_STEPS",
+                         "CivilizationObservatory",
                          "ExperimentCloud",
                          "IndependentScienceNetwork",
                          "KnowledgeFabric",
                          "ModelRouter",
                          "ResearchProject",
                          "ScientificMemory",
+                         "WorldModel",
                          "cross_scale_link",
                          "governance_gate",
                          "ontology_map",

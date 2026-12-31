@@ -100,7 +100,7 @@ def cross_scale_link(a: str, b: str, evidence: str = "") -> dict:
 
 
 FOUNDATIONS = [
-    ("world_model", "NIRL World Model", "proposed"),
+    ("world_model", "NIRL World Model (v0 diagonal Gaussian tracker)", "tested"),
     ("knowledge_fabric", "NIRL Knowledge Fabric", "implemented"),
     ("scientific_os", "NIRL Scientific Operating System", "implemented"),
     ("agent_civilization", "NIRL Agent Civilization", "implemented"),
@@ -109,7 +109,7 @@ FOUNDATIONS = [
     ("evidence_constitution", "NIRL Evidence Constitution", "implemented"),
     ("independent_science_network", "NIRL Independent Science Network", "implemented"),
     ("scientific_memory", "NIRL Scientific Memory", "implemented"),
-    ("civilization_observatory", "NIRL Civilization Observatory", "proposed"),
+    ("civilization_observatory", "NIRL Civilization Observatory (v0 descriptive)", "tested"),
 ]
 FOUNDATION_SYSTEMS = [{"system_id": s, "name": n, "status": st} for s, n, st in FOUNDATIONS]
 
