@@ -192,6 +192,11 @@ class ExperimentReproduceIn(ExperimentRunIn):
                                  pattern=r"^[0-9a-fA-F]{64}$")
 
 
+class CompositeSeriesIn(BaseModel):
+    weights: dict[str, float] | None = None
+    years: list[int] | None = Field(default=None, max_length=500)
+
+
 class KalmanIn(BaseModel):
     name: str = Field(default="kalman", min_length=1, max_length=200)
     states: list[str] = Field(min_length=1, max_length=50)
@@ -685,6 +690,27 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
             raise HTTPException(status_code=422, detail=str(exc))
         persist_state("observatory", "main", observatory.to_state())
         return result
+
+    @app.get(f"{API_PREFIX}/infinity/observatory/indicators/{{indicator_id}}/analysis",
+             dependencies=auth)
+    def observatory_indicator_analysis(indicator_id: str):
+        if indicator_id not in observatory.indicators:
+            raise HTTPException(status_code=404, detail="indicator not found")
+        return {"indicator": observatory.indicators[indicator_id],
+                "series": observatory.series(indicator_id),
+                "trend": observatory.trend(indicator_id),
+                "mann_kendall": observatory.mann_kendall(indicator_id),
+                "slope_ci": observatory.theil_sen_ci(indicator_id),
+                "changepoint": observatory.changepoint(indicator_id)}
+
+    @app.post(f"{API_PREFIX}/infinity/observatory/composite-series",
+              dependencies=auth)
+    def observatory_composite_series(body: CompositeSeriesIn):
+        try:
+            return observatory.composite_series(weights=body.weights,
+                                                 years=body.years)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
 
     @app.post(f"{API_PREFIX}/infinity/observatory/indicators/{{indicator_id}}/observations",
               status_code=201, dependencies=auth)

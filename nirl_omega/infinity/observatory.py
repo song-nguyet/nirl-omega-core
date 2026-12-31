@@ -9,7 +9,10 @@ NOT_RUN when no indicator has an observation for the requested year.
 from __future__ import annotations
 
 import math
-from statistics import median
+from collections import Counter
+from statistics import NormalDist, median
+
+import numpy as np
 
 
 class CivilizationObservatory:
@@ -103,6 +106,131 @@ class CivilizationObservatory:
                 "n_indicators": len(components),
                 "note": ("descriptive min-max normalized composite within observed "
                          "range; not a prediction or causal claim")}
+
+    def mann_kendall(self, indicator_id: str) -> dict:
+        """Descriptive Mann-Kendall monotonic trend test (normal approx,
+        tie-corrected variance). No causal or predictive claim."""
+        if indicator_id not in self._observations:
+            return {"status": "NOT_RUN", "reason": "indicator not found"}
+        values = [p["value"] for p in self.series(indicator_id)]
+        n = len(values)
+        if n < 3:
+            return {"status": "NOT_RUN", "reason": "need >= 3 observations"}
+        s_stat = 0
+        for i in range(n):
+            for j in range(i + 1, n):
+                if values[j] > values[i]:
+                    s_stat += 1
+                elif values[j] < values[i]:
+                    s_stat -= 1
+        tie_term = sum(t * (t - 1) * (2 * t + 5)
+                       for t in Counter(values).values() if t > 1)
+        var_s = (n * (n - 1) * (2 * n + 5) - tie_term) / 18.0
+        if var_s > 0:
+            if s_stat > 0:
+                z = (s_stat - 1) / math.sqrt(var_s)
+            elif s_stat < 0:
+                z = (s_stat + 1) / math.sqrt(var_s)
+            else:
+                z = 0.0
+            p_value = 2.0 * (1.0 - NormalDist().cdf(abs(z)))
+        else:
+            z, p_value = 0.0, 1.0
+        tau = s_stat / (n * (n - 1) / 2.0)
+        if p_value < 0.05 and s_stat > 0:
+            trend = "increasing"
+        elif p_value < 0.05 and s_stat < 0:
+            trend = "decreasing"
+        else:
+            trend = "no trend"
+        return {"status": "RUN", "S": s_stat, "tau": float(tau),
+                "z": float(z), "p_value": float(p_value), "trend": trend,
+                "n": n,
+                "note": ("descriptive Mann-Kendall trend test (normal "
+                         "approximation, tie-corrected); not causation or forecast")}
+
+    def theil_sen_ci(self, indicator_id: str, n_boot: int = 500,
+                     alpha: float = 0.05, seed: int = 0) -> dict:
+        """Theil-Sen slope with seeded bootstrap confidence interval."""
+        if indicator_id not in self._observations:
+            return {"status": "NOT_RUN", "reason": "indicator not found"}
+        points = self.series(indicator_id)
+        n = len(points)
+        if n < 2:
+            return {"status": "NOT_RUN", "reason": "need >= 2 observations"}
+        if n_boot < 1:
+            raise ValueError("n_boot must be >= 1")
+        if not 0 < alpha < 1:
+            raise ValueError("alpha must be in (0, 1)")
+
+        def slope_of(pts: list[dict]) -> float | None:
+            slopes = []
+            for i in range(len(pts)):
+                for j in range(i + 1, len(pts)):
+                    dx = pts[j]["year"] - pts[i]["year"]
+                    if dx:
+                        slopes.append((pts[j]["value"] - pts[i]["value"]) / dx)
+            return float(median(slopes)) if slopes else None
+
+        point = slope_of(points)
+        if point is None:
+            return {"status": "NOT_RUN", "reason": "need distinct years"}
+        rng = np.random.default_rng(seed)
+        boot = []
+        for _ in range(n_boot):
+            idx = rng.integers(0, n, size=n)
+            sample = [points[int(i)] for i in idx]
+            s = slope_of(sample)
+            if s is not None:
+                boot.append(s)
+        if not boot:
+            return {"status": "NOT_RUN", "reason": "no bootstrap slopes"}
+        lo, hi = np.quantile(boot, [alpha / 2, 1 - alpha / 2])
+        return {"status": "RUN", "slope": point,
+                "ci_low": float(lo), "ci_high": float(hi),
+                "alpha": alpha, "n_boot": n_boot, "n": n,
+                "note": ("descriptive Theil-Sen slope + seeded bootstrap CI; "
+                         "not a forecast")}
+
+    def changepoint(self, indicator_id: str) -> dict:
+        """Single mean-shift changepoint by maximum variance-reduction score."""
+        if indicator_id not in self._observations:
+            return {"status": "NOT_RUN", "reason": "indicator not found"}
+        points = self.series(indicator_id)
+        n = len(points)
+        if n < 4:
+            return {"status": "NOT_RUN", "reason": "need >= 4 observations"}
+        values = np.asarray([p["value"] for p in points], dtype=float)
+        best_k, best_score = 1, -1.0
+        for k in range(1, n):
+            left, right = values[:k], values[k:]
+            score = (k * (n - k) / n) * (left.mean() - right.mean()) ** 2
+            if score > best_score:
+                best_k, best_score = k, float(score)
+        return {"status": "RUN", "index": best_k,
+                "year": points[best_k]["year"], "score": best_score,
+                "mean_left": float(values[:best_k].mean()),
+                "mean_right": float(values[best_k:].mean()),
+                "n": n,
+                "note": ("descriptive single mean-shift changepoint estimate; "
+                         "not causal proof")}
+
+    def composite_series(self, weights: dict[str, float] | None = None,
+                         years: list[int] | None = None) -> dict:
+        """Descriptive long-horizon composite series across years."""
+        all_years = sorted({y for m in self._observations.values() for y in m})
+        target = all_years if years is None else sorted(set(years))
+        series = []
+        for year in target:
+            comp = self.composite(year, weights=weights)
+            if comp.get("status") == "NOT_RUN":
+                continue
+            series.append({"year": year, "score": comp["score"],
+                           "n_indicators": comp["n_indicators"],
+                           "components": comp["components"]})
+        return {"series": series,
+                "note": ("descriptive long-horizon composite series; "
+                         "not a forecast or causal claim")}
 
     def summary(self) -> dict:
         total_obs = sum(len(v) for v in self._observations.values())

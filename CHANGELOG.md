@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.10.0 — 2026-12-31 (Observatory v1 long-horizon analytics)
+- `CivilizationObservatory` adds: `mann_kendall` (tie-corrected normal-approx
+  trend test: S/tau/z/p/trend, NOT_RUN <3 points), `theil_sen_ci`
+  (seeded bootstrap CI), `changepoint` (single mean shift, NOT_RUN <4),
+  `composite_series` (weighted multi-year descriptive series).
+- API: `GET /api/v1/infinity/observatory/indicators/{id}/analysis`,
+  `POST /api/v1/infinity/observatory/composite-series`.
+- Tests: +3 (140 passed, 1 skipped full suite). Docs:
+  `docs/OBSERVATORY-ANALYTICS.md`.
+
 ## v3.9.0 — 2026-12-31 (World Model v1: full-covariance Kalman filter)
 - New `nirl_omega/infinity/kalman.py`: `KalmanFilter` with full covariance
   matrix, linear predict (F/Q), measurement update (H/R/z) using the Joseph
