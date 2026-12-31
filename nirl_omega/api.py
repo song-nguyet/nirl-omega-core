@@ -14,7 +14,8 @@ Auth contract (explicit):
   scientific memory, workflows, world models and the observatory persist
   in SQLite across restarts; without it runtime state is in-memory only.
   agents/datasets/models have no runtime registry yet and honestly return
-  empty + NOT_RUN instead of fabricated entries.
+  empty + NOT_RUN instead of fabricated entries. Deterministic lab
+  experiments live under /api/v1/labs/experiments/*.
 - Errors are generic JSON; stack traces/internals are never leaked.
 """
 from __future__ import annotations
@@ -52,6 +53,7 @@ from .infinity import (
 )
 from .institutes import INSTITUTES, get_institute, validate_institutes
 from .ledger import Ledger
+from .reproduce import EXPERIMENTS, reproduce, run_experiment
 from .security import RESOURCE_LIMITS, SECURE_DEFAULTS, AuditLog, check_permission
 
 API_PREFIX = "/api/v1"
@@ -175,6 +177,16 @@ class ObservationIn(BaseModel):
 class BundleVerifyIn(BaseModel):
     records: list[dict] = Field(min_length=1, max_length=1000)
     public_key_hex: str | None = Field(default=None, max_length=128)
+
+
+class ExperimentRunIn(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    seed: int = Field(default=0, ge=0, le=2**32 - 1)
+
+
+class ExperimentReproduceIn(ExperimentRunIn):
+    expected_sha256: str = Field(min_length=64, max_length=64,
+                                 pattern=r"^[0-9a-fA-F]{64}$")
 
 
 def _json_safe(value):
@@ -626,6 +638,33 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
     @app.get(f"{API_PREFIX}/infinity/observatory/summary", dependencies=auth)
     def observatory_summary():
         return observatory.summary()
+
+    @app.get(f"{API_PREFIX}/labs/experiments", dependencies=auth)
+    def list_lab_experiments():
+        return {"count": len(EXPERIMENTS), "experiments": sorted(EXPERIMENTS),
+                "note": ("deterministic simulation/test labs; local rerun is "
+                         "E1, not independent E3/E4 replication")}
+
+    @app.post(f"{API_PREFIX}/labs/experiments/run", dependencies=auth)
+    def run_experiment_endpoint(body: ExperimentRunIn,
+                                role: str = Depends(require_role("create_experiment"))):
+        if body.name not in EXPERIMENTS:
+            raise HTTPException(status_code=404, detail="unknown experiment")
+        try:
+            return run_experiment(body.name, body.seed)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+
+    @app.post(f"{API_PREFIX}/labs/experiments/reproduce", dependencies=auth)
+    def reproduce_experiment_endpoint(
+            body: ExperimentReproduceIn,
+            role: str = Depends(require_role("create_experiment"))):
+        if body.name not in EXPERIMENTS:
+            raise HTTPException(status_code=404, detail="unknown experiment")
+        try:
+            return reproduce(body.name, body.seed, body.expected_sha256)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
 
     @app.post(f"{API_PREFIX}/bundles/verify", dependencies=auth)
     def bundles_verify(body: BundleVerifyIn):

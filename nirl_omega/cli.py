@@ -48,6 +48,17 @@ def main(argv=None) -> int:
                     help="path to the 0600 Ed25519 signing seed of target ledger")
     bi.add_argument("--public-key", default=None,
                     help="expected exporter public key (hex) to pin signer")
+    sub.add_parser("experiments", help="list deterministic lab experiments")
+    ep = sub.add_parser("experiment", help="run one lab experiment (optionally record E1 evidence)")
+    ep.add_argument("name")
+    ep.add_argument("--seed", type=int, default=0)
+    ep.add_argument("--ledger", default=None, help="ledger path to append signed evidence")
+    ep.add_argument("--seed-file", default=None, help="0600 signing seed for --ledger")
+    ep.add_argument("--claim-id", default=None)
+    rp = sub.add_parser("reproduce", help="rerun an experiment and compare result hash")
+    rp.add_argument("name")
+    rp.add_argument("--seed", type=int, default=0)
+    rp.add_argument("--expected", required=True, help="expected 64-char sha256 digest")
     args = ap.parse_args(argv)
     if args.cmd == "run":
         from .runner import main as run_main
@@ -94,11 +105,11 @@ def main(argv=None) -> int:
             seed = load_seed_file(args.seed)
             records = export_bundle(Ledger(args.ledger).records(), signing_seed=seed,
                                     producer=args.producer)
-            out = write_bundle(args.out, records)
+            out_path = write_bundle(args.out, records)
         except (LedgerError, OSError, ValueError) as exc:
             print(json.dumps({"status": "FAILED", "error": str(exc)}), file=sys.stderr)
             return 1
-        print(json.dumps({"status": "EXPORTED", "bundle": str(out),
+        print(json.dumps({"status": "EXPORTED", "bundle": str(out_path),
                           "records": len(records),
                           "bundle_id": records[0]["bundle_id"],
                           "head_hash": records[-1]["bundle_record_hash"]}))
@@ -113,6 +124,36 @@ def main(argv=None) -> int:
             return 1
         print(json.dumps(result, indent=1, default=str))
         return 0 if result.get("valid") else 1
+    elif args.cmd == "experiments":
+        from .reproduce import EXPERIMENTS
+        print(json.dumps(sorted(EXPERIMENTS)))
+    elif args.cmd == "experiment":
+        from .ledger import Ledger, LedgerError, load_seed_file
+        from .reproduce import record_experiment, run_experiment
+        try:
+            if args.ledger:
+                if not args.seed_file:
+                    raise LedgerError("--seed-file is required with --ledger")
+                seed = load_seed_file(args.seed_file)
+                ledger = Ledger(args.ledger, signing_seed=seed)
+                out = record_experiment(args.name, args.seed, ledger,
+                                        claim_id=args.claim_id)
+            else:
+                out = run_experiment(args.name, args.seed)
+        except (LedgerError, OSError, ValueError, TypeError) as exc:
+            print(json.dumps({"status": "FAILED", "error": str(exc)}), file=sys.stderr)
+            return 1
+        print(json.dumps(out, indent=1, default=str))
+    elif args.cmd == "reproduce":
+        from .reproduce import reproduce
+        try:
+            out = reproduce(args.name, args.seed, args.expected)
+        except (ValueError, TypeError) as exc:
+            print(json.dumps({"verdict": "NOT_RUN", "reason": str(exc)}),
+                  file=sys.stderr)
+            return 1
+        print(json.dumps(out, indent=1, default=str))
+        return 0 if out.get("verdict") == "REPRODUCED" else 1
     elif args.cmd == "bundle-import":
         from .bundle import import_bundle, read_bundle
         from .ledger import Ledger, LedgerError, load_seed_file

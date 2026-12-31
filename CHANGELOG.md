@@ -1,5 +1,20 @@
 # Changelog
 
+## v3.6.0 — 2026-12-31 (Reproducibility runner + signed E1 lab evidence)
+- New `nirl_omega/reproduce.py`: registry of 13 deterministic simulation labs,
+  `run_experiment(name, seed)` with canonical sha256 result hash +
+  source hash, `reproduce(name, seed, expected_sha256)` verdict,
+  `record_experiment` appends signed E1 evidence to strict Ledger (raw_result
+  carries experiment/seed/result_sha256; labelled SIMULATION; local rerun is
+  E1, not independent E3/E4), `reproduce_record` reruns stored evidence.
+- CLI: `experiments`, `experiment NAME [--seed] [--ledger --seed-file]`,
+  `reproduce NAME --seed N --expected SHA256` (exit 1 if NOT_REPRODUCED).
+- API: `GET /api/v1/labs/experiments`, `POST /api/v1/labs/experiments/run`,
+  `POST /api/v1/labs/experiments/reproduce` (separate namespace from the
+  existing DB `/api/v1/experiments` CRUD; writes require researcher role).
+- Tests: +4 (127 passed, 1 skipped full suite). Docs:
+  `docs/REPRODUCIBILITY-RUNNER.md`.
+
 ## v3.5.0 — 2026-12-31 (Durable runtime state: workflows, world models, observatory)
 - DurableStore schema v2 adds `runtime_state` (namespace/item_id JSON payload,
   version, updated_at) with optimistic concurrency + history rows; new
