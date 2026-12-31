@@ -29,3 +29,20 @@ external anchoring until copied/backed up externally (stated honestly).
 history replacement against the anchored checkpoint.
 Status: interface + file sink implemented/tested; a real external anchor
 service is NOT_RUN (owner decision).
+
+## Legacy migration checkpoint (2026-12-31)
+The 21 records in `evidence/ledger/ledger.jsonl` were appended on
+2026-12-30, before G0-3 strict signing existed, so they are unsigned and
+strict verification rejected all of them (31/12 review finding).
+`evidence/checkpoints/migration-2026-12-31.json` is a signed migration
+checkpoint pinning all 21 record hashes. History was NOT rewritten.
+Honest scope: the checkpoint attests the records are unchanged since
+2026-12-31; it does not retroactively prove the originally-unsigned
+records were authentic when written. Signing key fingerprint:
+`1ed52c02605e1914` (public key inside the checkpoint file; seed stored
+outside the repo, 0600). Strict `Ledger(...).verify()` auto-discovers
+`evidence/checkpoints/migration-*.json`; pin with
+`verify(expected_public_key=...)` for signer identity. Unsigned records
+beyond checkpoint coverage, and `unsigned-test` records, are still
+rejected in strict mode. External anchoring of this checkpoint remains
+NOT_RUN.

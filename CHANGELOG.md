@@ -1,5 +1,13 @@
 # Changelog
 
+## G0 review fixes — 2026-12-31
+- Ledger legacy migration: signed migration checkpoint
+  (evidence/checkpoints/migration-2026-12-31.json) pins the 21 pre-G0-3
+  unsigned record hashes so strict verify passes on committed data
+  without rewriting history. Attests unchanged-since-migration only.
+- LICENSE reduced to the plain MIT text (provenance note moved to docs)
+  so GitHub license detection reports MIT instead of NOASSERTION.
+
 ## G0 closure — 2026-12-30
 - G0-3 Evidence Ledger strict signed mode (default): append requires signing
   seed, unsigned only explicit test flag marked unsigned-test; tamper tests

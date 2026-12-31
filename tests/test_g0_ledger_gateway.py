@@ -164,3 +164,71 @@ def test_dry_run_still_default_and_never_executes(tmp_path):
     script = _script(tmp_path, f"open({str(marker)!r}, 'w').write('x')\n")
     r = ExecutionGateway().execute(WorkloadRequest(argv=[sys.executable, script]))
     assert r.status == "DRY_RUN" and not marker.exists()
+
+
+# ------------------------------------------- legacy migration checkpoint
+def _legacy_ledger(tmp_path, n=3):
+    """Pre-G0-3 style ledger: unsigned records, no signing_mode marker."""
+    from nirl_omega.ledger import canonical, sha256_hex
+    path = tmp_path / "evidence" / "ledger" / "ledger.jsonl"
+    path.parent.mkdir(parents=True)
+    prev = "0" * 64
+    lines = []
+    for i in range(n):
+        rec = {"claim_id": f"legacy{i}", "status": "PASS",
+               "evidence_level": "E1", "raw_result": {"v": i},
+               "prev_hash": prev}
+        rec["record_hash"] = sha256_hex(canonical(rec))
+        prev = rec["record_hash"]
+        lines.append(json.dumps(rec))
+    path.write_text("\n".join(lines) + "\n")
+    return path
+
+
+def test_migration_checkpoint_covers_legacy_unsigned(tmp_path):
+    from nirl_omega.ledger import create_migration_checkpoint
+    path = _legacy_ledger(tmp_path)
+    assert Ledger(path).verify()["valid"] is False  # strict, no checkpoint
+    seed = generate_seed()
+    cp = create_migration_checkpoint(path, seed, "test migration")
+    cp_dir = tmp_path / "evidence" / "checkpoints"
+    cp_dir.mkdir(parents=True)
+    (cp_dir / "migration-test.json").write_text(json.dumps(cp))
+    res = Ledger(path).verify()  # auto-discovery
+    assert res["valid"] and res["legacy_covered_records"] == 3
+    assert Ledger(path).verify(
+        expected_public_key=public_key_of(seed))["valid"]
+    wrong = public_key_of(generate_seed())
+    assert Ledger(path).verify(expected_public_key=wrong)["valid"] is False
+
+
+def test_migration_checkpoint_detects_tampered_legacy(tmp_path):
+    from nirl_omega.ledger import canonical, create_migration_checkpoint, sha256_hex
+    path = _legacy_ledger(tmp_path)
+    cp = create_migration_checkpoint(path, generate_seed(), "test migration")
+    recs = [json.loads(l) for l in path.read_text().splitlines()]
+    recs[1]["raw_result"] = {"v": 999}  # attacker edits + recomputes chain
+    prev = recs[0]["record_hash"]
+    for rec in recs[1:]:
+        rec["prev_hash"] = prev
+        body = {k: v for k, v in rec.items() if k != "record_hash"}
+        rec["record_hash"] = sha256_hex(canonical(body))
+        prev = rec["record_hash"]
+    path.write_text("\n".join(json.dumps(r) for r in recs) + "\n")
+    res = Ledger(path).verify(migration_checkpoint=cp)
+    assert res["valid"] is False
+    assert any("unsigned" in e for e in res["errors"])
+
+
+def test_migration_checkpoint_bad_signature_and_beyond_coverage(tmp_path):
+    from nirl_omega.ledger import create_migration_checkpoint
+    path = _legacy_ledger(tmp_path, n=2)
+    cp = create_migration_checkpoint(path, generate_seed(), "test migration")
+    forged = dict(cp, provenance="forged")
+    assert Ledger(path).verify(migration_checkpoint=forged)["valid"] is False
+    # unsigned record appended after migration is NOT covered
+    led = Ledger(path, strict=False, allow_unsigned=True)
+    led.append(REC)  # signing_mode=unsigned-test
+    res = Ledger(path).verify(migration_checkpoint=cp)
+    assert res["valid"] is False
+    assert any("unsigned-test" in e for e in res["errors"])
