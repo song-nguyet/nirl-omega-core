@@ -69,6 +69,16 @@ def main(argv=None) -> int:
     i60 = sub.add_parser("institutes60",
                          help="list 60 logical institute protocol scaffolds")
     i60.add_argument("--id", default=None, help="one institute id, e.g. INST-01")
+    cp = sub.add_parser("campaign",
+                        help="run a batch campaign of deterministic lab experiments")
+    cp.add_argument("--spec", required=True,
+                    help='JSON file: [{"name": "lab", "seeds": [0, 1]}]')
+    cp.add_argument("--ledger", required=True)
+    cp.add_argument("--seed-file", default=None)
+    cp.add_argument("--bundle", default=None)
+    cp.add_argument("--report", default=None)
+    cp.add_argument("--db", default=None)
+    cp.add_argument("--name", default="campaign")
     pl = sub.add_parser("pipeline", help="run end-to-end research pipeline v1")
     pl.add_argument("--title", required=True)
     pl.add_argument("--proposer", required=True)
@@ -197,6 +207,24 @@ def main(argv=None) -> int:
             print(json.dumps({"count": len(PROTOCOLS),
                               "validation": verify_protocols(),
                               "institutes": summary}, indent=1, default=str))
+    elif args.cmd == "campaign":
+        from .campaign import run_campaign
+        from .ledger import LedgerError, load_seed_file
+        try:
+            if not args.seed_file:
+                raise LedgerError("--seed-file is required for signed evidence")
+            with open(args.spec, encoding="utf-8") as fh:
+                spec = json.load(fh)
+            seed = load_seed_file(args.seed_file)
+            out = run_campaign(
+                spec=spec, ledger_path=args.ledger, signing_seed=seed,
+                campaign_name=args.name, bundle_path=args.bundle,
+                report_path=args.report, db_path=args.db)
+        except (LedgerError, OSError, ValueError, TypeError) as exc:
+            print(json.dumps({"status": "FAILED", "error": str(exc)}),
+                  file=sys.stderr)
+            return 1
+        print(json.dumps(out, indent=1, default=str))
     elif args.cmd == "pipeline":
         from .ledger import LedgerError, load_seed_file
         from .pipeline import run_research_pipeline

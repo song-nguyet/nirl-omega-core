@@ -1,5 +1,18 @@
 # Changelog
 
+## v3.14.0 — 2026-12-31 (Batch research campaign runner)
+- New `nirl_omega/campaign.py`: `run_campaign(spec, ledger_path,
+  signing_seed, campaign_name, bundle_path, report_path, db_path)` validates
+  `[{"name": lab, "seeds": [..]}]` BEFORE writing anything (unknown lab,
+  empty/negative/bool seeds, non-list, >100 runs rejected; no partial ledger
+  on invalid spec), records signed E1 evidence for every (lab, seed), reruns
+  reproducibility audit, optionally exports/verifies signed bundle and writes
+  Markdown report; reports `e4: NOT_RUN`.
+- CLI: `nirl-omega campaign --spec spec.json --ledger PATH --seed-file PATH
+  [--bundle PATH] [--report REPORT.md] [--db PATH] [--name NAME]`.
+- Tests: +3 (153 passed, 1 skipped full suite). Docs:
+  `docs/RESEARCH-CAMPAIGN.md`.
+
 ## v3.13.0 — 2026-12-31 (Server-side token-role auth + hashed token table)
 - Security fix/hardening: new token-role auth mode binds each bearer token to
   a server-side role and COMPLETELY ignores the client-supplied X-NIRL-Role
