@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.35.0 — 2026-01-01 (Read-only ledger records API)
+- `GET /api/v1/ledger/records` (bearer auth): paginated read-only view of
+  the configured ledger with filters `status`, `evidence_level`, `claim_id`,
+  `full` (default summary excludes raw_result), limit/offset per pagination
+  contract (default limit 50, max 200), responses include total/count/limit/
+  offset/filters. Invalid filter values/limit/offset -> 422; missing ledger
+  404.
+- Tests: +1 (203 passed, 1 skipped full suite). Docs:
+  `docs/LEDGER-RECORDS-API.md`.
+
 ## v3.34.0 — 2026-01-01 (Unscented Kalman Filter library)
 - New `nirl_omega/infinity/ukf.py::UnscentedKalmanFilter`: nonlinear
   predict(f, Q) / observe(h, z, R) via deterministic sigma points

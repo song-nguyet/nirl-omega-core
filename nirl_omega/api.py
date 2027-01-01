@@ -69,7 +69,7 @@ from .infinity import (
 )
 from .ingestion import IngestionStore
 from .institutes import INSTITUTES, get_institute, validate_institutes
-from .ledger import Ledger
+from .ledger import LEVELS, STATUSES, Ledger
 from .report import build_report
 from .reproduce import EXPERIMENTS, reproduce, run_experiment
 from .review import ReviewCase, ReviewManager
@@ -1219,6 +1219,47 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
         return build_report(ledger_path=resolved_ledger,
                             db_path=app.state.fabric_db_path,
                             audit_log_path=resolved_audit_path)
+
+    @app.get(f"{API_PREFIX}/ledger/records", dependencies=auth)
+    def ledger_records(limit: int = 50, offset: int = 0,
+                       status: str | None = None,
+                       evidence_level: str | None = None,
+                       claim_id: str | None = None, full: bool = False):
+        lim, off = _pagination(limit, offset)
+        if status is not None and status not in STATUSES:
+            raise HTTPException(status_code=422,
+                                detail=f"status must be one of {sorted(STATUSES)}")
+        if evidence_level is not None and evidence_level not in LEVELS:
+            raise HTTPException(status_code=422,
+                                detail=f"evidence_level must be one of {sorted(LEVELS)}")
+        if not resolved_ledger.is_file():
+            raise HTTPException(status_code=404, detail="ledger file not found")
+        try:
+            records = Ledger(resolved_ledger).records()
+        except Exception as exc:
+            raise HTTPException(status_code=422,
+                                detail="ledger could not be read") from exc
+        if status is not None:
+            records = [r for r in records if r.get("status") == status]
+        if evidence_level is not None:
+            records = [r for r in records
+                       if r.get("evidence_level") == evidence_level]
+        if claim_id is not None:
+            records = [r for r in records if r.get("claim_id") == claim_id]
+        total = len(records)
+        page = records[off:off + lim]
+        if full:
+            out = page
+        else:
+            fields = ("experiment_id", "claim_id", "status", "evidence_level",
+                      "record_hash", "prev_hash", "timestamp",
+                      "signing_mode", "reviewer")
+            out = [{k: rec.get(k) for k in fields} for rec in page]
+        return {"records": out, "count": len(out), "total": total,
+                "limit": lim, "offset": off,
+                "filters": {"status": status,
+                            "evidence_level": evidence_level,
+                            "claim_id": claim_id, "full": full}}
 
     @app.post(f"{API_PREFIX}/ledger/verify-checkpoint", dependencies=auth)
     def ledger_verify_checkpoint(body: LedgerCheckpointIn):
