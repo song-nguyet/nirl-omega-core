@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.47.0 — 2026-01-01 (Hashed token table from 0600 file)
+- `create_app` token-role hashes can come from env `NIRL_API_TOKEN_HASHES`
+  (JSON) or, when that is unset, `NIRL_API_TOKEN_HASHES_FILE` (regular 0600
+  file containing the same JSON; loose permissions/missing/invalid JSON fail
+  closed with ValueError). Explicit `token_roles` arg still wins.
+- Tests: +3 (221 passed, 1 skipped full suite). Docs:
+  `docs/TOKEN-ROLES.md` updated.
+
 ## v3.46.0 — 2026-01-01 (List APIs for World Model v0 and Kalman filters)
 - API: `GET /api/v1/infinity/world-model` and `GET /api/v1/infinity/kalman`
   (bearer auth) return paginated snapshots sorted by model_id with

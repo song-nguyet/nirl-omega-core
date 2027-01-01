@@ -331,17 +331,21 @@ def _json_safe(value):
     return str(value)
 
 
-def _read_token_file(path_value: str) -> str:
+def _read_private_file(path_value: str, label: str) -> str:
     p = Path(path_value)
     if not p.is_file():
-        raise ValueError(f"token file not found or not a regular file: {path_value}")
+        raise ValueError(f"{label} not found or not a regular file: {path_value}")
     if os.name == "posix":
         mode = p.stat().st_mode
         if mode & 0o077:
             raise ValueError(
-                "token file permissions are too open; expected 0600 "
+                f"{label} permissions are too open; expected 0600 "
                 "(group/world access refused)")
-    text = p.read_text(encoding="utf-8").strip()
+    return p.read_text(encoding="utf-8")
+
+
+def _read_token_file(path_value: str) -> str:
+    text = _read_private_file(path_value, "token file").strip()
     if not text or any(ch.isspace() for ch in text):
         raise ValueError("token file must contain exactly one non-empty token")
     return text
@@ -364,6 +368,7 @@ def _build_token_table(token_roles: dict[str, str] | None) -> dict[str, str]:
     Invalid configuration fails closed with ValueError."""
     table: dict[str, str] = {}
     env_hashes = os.environ.get("NIRL_API_TOKEN_HASHES")
+    env_hashes_file = os.environ.get("NIRL_API_TOKEN_HASHES_FILE")
     if token_roles is not None:
         if not isinstance(token_roles, dict) or not token_roles:
             raise ValueError("token_roles must be a non-empty dict")
@@ -374,11 +379,19 @@ def _build_token_table(token_roles: dict[str, str] | None) -> dict[str, str]:
                 raise ValueError(f"unknown role {role!r} in token_roles")
             table[hash_token(raw_token)] = role
         return table
-    if env_hashes:
+    if env_hashes or env_hashes_file:
+        if env_hashes:
+            raw_hashes = env_hashes
+            source = "NIRL_API_TOKEN_HASHES"
+        else:
+            assert env_hashes_file is not None
+            raw_hashes = _read_private_file(env_hashes_file,
+                                            "token hashes file")
+            source = "NIRL_API_TOKEN_HASHES_FILE"
         try:
-            data = json.loads(env_hashes)
+            data = json.loads(raw_hashes)
         except ValueError as exc:
-            raise ValueError("NIRL_API_TOKEN_HASHES is not valid JSON") from exc
+            raise ValueError(f"{source} is not valid JSON") from exc
         if not isinstance(data, dict) or not data:
             raise ValueError("NIRL_API_TOKEN_HASHES must be a non-empty object")
         for key, role in data.items():

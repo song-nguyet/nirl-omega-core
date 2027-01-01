@@ -10,6 +10,10 @@ binds roles to tokens on the server and ignores the header entirely.
   hashed in memory with SHA-256), or
 - env `NIRL_API_TOKEN_HASHES` = JSON object mapping token hashes to roles:
   `{"<64-hex-sha256>": "researcher", "sha256:<64-hex>": "reviewer"}`.
+- v3.47.0: if `NIRL_API_TOKEN_HASHES` is unset, `NIRL_API_TOKEN_HASHES_FILE`
+  points to a regular 0600 file containing the same JSON (POSIX group/world
+  bits, missing file, invalid JSON, bad hash/role all fail closed with
+  ValueError). Explicit `token_roles` arg still takes precedence.
 - Valid roles: viewer, researcher, reviewer, admin. Empty dict, unknown role,
   invalid JSON or non-hex hash raise `ValueError` at startup (fail closed).
 - `security.hash_token(token)` returns the SHA-256 hex digest.
