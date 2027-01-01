@@ -11,7 +11,7 @@ audit_log_path=None, ledger_path=None)` renders
 - reproducibility audit counts (reproduced / not reproduced)
 - audit log present + chain validity
 - runtime counts when db_path provided: fabric nodes/edges, memory records,
-  workflows, world models, observatory indicators, ingestion entries,
+  workflows, world models, kalman filters, observatory indicators, ingestion entries,
   review cases, campaigns; otherwise explicit "Runtime state not provided."
 - limitations rendered as an HTML list (E4 NOT_RUN etc.)
 

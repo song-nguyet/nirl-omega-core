@@ -15,6 +15,7 @@ from .durable import DurableStore
 from .infinity import (
     ENGINE_META,
     CivilizationObservatory,
+    KalmanFilter,
     ResearchProject,
     WorldModel,
     validate_registries,
@@ -109,6 +110,14 @@ def _runtime_section(db_path) -> dict:
                 wm_valid += 1
             except (KeyError, TypeError, ValueError):
                 pass
+        kf_rows = store.all_state("kalman")
+        kf_valid = 0
+        for row in kf_rows:
+            try:
+                KalmanFilter.from_state(row["payload"])
+                kf_valid += 1
+            except (KeyError, TypeError, ValueError):
+                pass
         obs_rows = store.all_state("observatory")
         if obs_rows:
             try:
@@ -142,6 +151,8 @@ def _runtime_section(db_path) -> dict:
                 "workflows": len(wf_rows), "workflows_valid": wf_valid,
                 "world_models": len(wm_rows),
                 "world_models_valid": wm_valid,
+                "kalman_filters": len(kf_rows),
+                "kalman_filters_valid": kf_valid,
                 "observatory": obs_summary,
                 "ingestion": {"entries": len(ing_entries),
                               "valid": ing_ver["valid"],
@@ -276,6 +287,8 @@ def render_markdown(report: dict) -> str:
         lines.append(f"Workflows: {rt['workflows']} (valid: {rt['workflows_valid']})")
         lines.append(f"World models: {rt['world_models']} "
                      f"(valid: {rt['world_models_valid']})")
+        lines.append(f"Kalman filters: {rt.get('kalman_filters', 0)} "
+                     f"(valid: {rt.get('kalman_filters_valid', 0)})")
         obs = rt["observatory"]
         lines.append(f"Observatory indicators: {obs.get('indicators')} | "
                      f"Observations: {obs.get('observations')}")

@@ -40,7 +40,8 @@ def build_dashboard(root: str | Path = ".", db_path=None, audit_log_path=None,
             f"<p>Runtime: Fabric nodes: {rt['fabric_nodes']} | Edges: "
             f"{rt['fabric_edges']} | Memory records: {rt['memory_records']} | "
             f"Workflows: {rt['workflows']} | World models: "
-            f"{rt['world_models']} | Observatory indicators: "
+            f"{rt['world_models']} | Kalman filters: "
+            f"{rt.get('kalman_filters', 0)} | Observatory indicators: "
             f"{obs.get('indicators', 0)} | Ingestion entries: "
             f"{ing.get('entries', 0)} | Review cases: "
             f"{rt.get('review_cases', 0)} | Campaigns: "
@@ -86,6 +87,7 @@ are served by the API (/api/v1/*); this static page shows report data.</p>"""
             "fabric_nodes": rt["fabric_nodes"],
             "workflows": rt["workflows"],
             "world_models": rt["world_models"],
+            "kalman_filters": rt.get("kalman_filters", 0),
             "review_cases": rt.get("review_cases", 0),
             "ingestion_entries": rt.get("ingestion", {}).get("entries", 0),
             "campaigns": rt.get("campaigns", 0),

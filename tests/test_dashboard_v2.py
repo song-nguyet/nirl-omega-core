@@ -56,6 +56,9 @@ def _populate(tmp_path):
            json={"name": "wm", "states": [
                {"name": "x", "mean": 0.0, "variance": 1.0,
                 "provenance": "p"}]})
+    assert c.post("/api/v1/infinity/kalman", headers=RESEARCHER, json={
+        "name": "kf", "states": ["x"], "mean": [0.0],
+        "covariance": [[1.0]], "provenance": "p"}).status_code == 201
     c.post("/api/v1/review-cases", headers=RESEARCHER, json={
         "claim_id": "dash-claim", "title": "Dash claim", "author": "alice"})
     c.post("/api/v1/claims", headers=RESEARCHER, json={
@@ -81,6 +84,7 @@ def test_dashboard_v2_includes_report_sections(tmp_path):
     assert info["reproduced"] == 1 and info["not_reproduced"] == 0
     assert info["fabric_nodes"] == 1 and info["workflows"] == 1
     assert info["world_models"] == 1 and info["review_cases"] == 1
+    assert info["kalman_filters"] == 1
     assert info["ingestion_entries"] == 1 and info["campaigns"] == 1
     assert info["claims"] == 1
     page = (root / "frontend" / "dashboard" / "index.html").read_text()
@@ -92,6 +96,7 @@ def test_dashboard_v2_includes_report_sections(tmp_path):
     assert "Review cases: 1" in page
     assert "Campaigns: 1" in page
     assert "Claims: 1" in page
+    assert "Kalman filters: 1" in page
     assert "Limitations" in page
     assert "E4 independent reproduction" in page
 

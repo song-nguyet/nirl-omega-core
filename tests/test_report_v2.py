@@ -32,6 +32,10 @@ def _setup(tmp_path):
     r = c.post(f"/api/v1/review-cases/{cid}/evidence", headers=RESEARCHER,
                json={"kind": "claim_statement", "reference": "ref:1"})
     assert r.status_code == 200
+    r = c.post("/api/v1/infinity/kalman", headers=RESEARCHER, json={
+        "name": "kf", "states": ["x"], "mean": [0.0],
+        "covariance": [[1.0]], "provenance": "p"})
+    assert r.status_code == 201
     led = Ledger(lp, signing_seed=generate_seed())
     led.append({"claim_id": "c", "status": "PASS", "evidence_level": "E1",
                 "raw_result": {"v": 1}})
@@ -52,12 +56,14 @@ def test_report_v2_includes_protocols_audit_ingestion_review(tmp_path):
     assert rt["ingestion"]["entries"] == 1 and rt["ingestion"]["valid"] is True
     assert rt["review_cases"] == 1 and rt["review_cases_valid"] == 1
     assert rt["review_levels"] == {"None": 1}
+    assert rt["kalman_filters"] == 1 and rt["kalman_filters_valid"] == 1
 
     md = render_markdown(rep)
     assert "## Protocols" in md and "Protocols valid: True" in md
     assert "## Audit Log" in md and "Audit log valid: True" in md
     assert "Ingestion entries: 1" in md
     assert "Review cases: 1 (valid: 1)" in md
+    assert "Kalman filters: 1 (valid: 1)" in md
 
     # API /report includes audit (file-backed) and protocols/runtime
     c = TestClient(create_app(token=TOKEN, fabric_db_path=db,

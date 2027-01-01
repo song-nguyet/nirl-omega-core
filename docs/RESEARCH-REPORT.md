@@ -20,7 +20,7 @@ reruns, durable runtime state and explicit limitations.
   `verify.valid`, errors); tampered logs flagged, missing path/file labelled.
 - `runtime` (when `db_path` given and file exists): fabric node/edge counts,
   memory record count, workflow count + valid hash-chain count, world model
-  count + valid hash-chain count, observatory summary, ingestion entry count
+  count + valid hash-chain count, kalman filter count + validity, observatory summary, ingestion entry count
   + verification, review-case count/valid count/level distribution,
   campaign count, claim registry count. Otherwise
   `{"present": false, ...}` (no fabricated state).

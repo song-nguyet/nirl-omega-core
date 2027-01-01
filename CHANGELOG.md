@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.42.0 — 2026-01-01 (Report/dashboard include Kalman filter runtime state)
+- Report runtime now counts persisted `kalman` filters + validates each via
+  `KalmanFilter.from_state` (`kalman_filters`, `kalman_filters_valid`),
+  adds Markdown `Kalman filters: N (valid: M)`.
+- Dashboard v2 runtime line/info includes `Kalman filters` count.
+- Tests: updated dashboard v2 + report v2 (211 passed, 1 skipped full suite).
+
 ## v3.41.0 — 2026-01-01 (Selftest API endpoint)
 - API `GET /api/v1/system/selftest` (bearer auth) runs `run_selftest` against
   the configured ledger path, optional runtime db and audit log path;
