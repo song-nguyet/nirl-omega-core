@@ -34,7 +34,8 @@ or civilization, and make no AGI/discovery claims.
 - No synthetic data is generated.
 
 ## API (bearer auth; writes require researcher; reviewer not needed)
-- `POST /api/v1/infinity/world-model`, `GET .../world-model/{id}`,
+- `POST /api/v1/infinity/world-model`, `GET /api/v1/infinity/world-model`
+  (paginated list), `GET .../world-model/{id}`,
   `POST .../world-model/{id}/observe`, `POST .../world-model/{id}/predict`.
 - `POST /api/v1/infinity/observatory/indicators`,
   `POST .../indicators/{id}/observations`,

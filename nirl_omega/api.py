@@ -890,6 +890,14 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
         persist_state("world_model", wm.model_id, wm.to_state())
         return wm.snapshot()
 
+    @app.get(f"{API_PREFIX}/infinity/world-model", dependencies=auth)
+    def list_world_models(limit: int = 100, offset: int = 0):
+        lim, off = _pagination(limit, offset)
+        items = [world_models[k].snapshot() for k in sorted(world_models)]
+        page = items[off:off + lim]
+        return {"models": page, "count": len(page), "total": len(items),
+                "limit": lim, "offset": off}
+
     @app.get(f"{API_PREFIX}/infinity/world-model/{{model_id}}", dependencies=auth)
     def get_world_model(model_id: str):
         wm = world_models.get(model_id)
@@ -938,6 +946,14 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
         kalman_filters[kf.model_id] = kf
         persist_state("kalman", kf.model_id, kf.to_state())
         return kf.snapshot()
+
+    @app.get(f"{API_PREFIX}/infinity/kalman", dependencies=auth)
+    def list_kalman(limit: int = 100, offset: int = 0):
+        lim, off = _pagination(limit, offset)
+        items = [kalman_filters[k].snapshot() for k in sorted(kalman_filters)]
+        page = items[off:off + lim]
+        return {"models": page, "count": len(page), "total": len(items),
+                "limit": lim, "offset": off}
 
     @app.get(f"{API_PREFIX}/infinity/kalman/{{model_id}}", dependencies=auth)
     def get_kalman(model_id: str):

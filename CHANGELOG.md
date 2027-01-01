@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.46.0 — 2026-01-01 (List APIs for World Model v0 and Kalman filters)
+- API: `GET /api/v1/infinity/world-model` and `GET /api/v1/infinity/kalman`
+  (bearer auth) return paginated snapshots sorted by model_id with
+  count/total/limit/offset contract; works after restart with durable runtime
+  db.
+- Tests: +1 (218 passed, 1 skipped full suite). Docs:
+  WORLD-MODEL-OBSERVATORY / KALMAN-FILTER updated.
+
 ## v3.45.0 — 2026-01-01 (Federation connector metadata API/CLI)
 - `federation.connector_metadata/list_connectors` expose the 7 connector
   definitions (source, license, access policy, rate limit, kind, url) with no

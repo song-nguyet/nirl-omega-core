@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nirl-omega-core"
-version = "3.45.0"
+version = "3.46.0"
 description = "NIRL Omega Core: cosmic-scale universal research infrastructure - orchestrator, knowledge graph, hypothesis engine, agents, adapters, evidence ledger, API, benchmarks"
 readme = "README.md"
 license = {text = "MIT"}

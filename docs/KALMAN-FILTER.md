@@ -32,6 +32,8 @@ appended to a SHA-256 hash chain checked by `verify_history()`.
   simulator.
 
 ## API
+- `GET /api/v1/infinity/kalman` (auth read; paginated list of persisted
+  snapshots sorted by model_id)
 - `POST /api/v1/infinity/kalman/smooth` (researcher; stateless, max 500 steps)
 - `POST /api/v1/infinity/kalman` (researcher) create
 - `GET /api/v1/infinity/kalman/{id}` (auth read)
