@@ -1060,6 +1060,23 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
         persist_state("observatory", "main", observatory.to_state())
         return result
 
+    @app.get(f"{API_PREFIX}/infinity/observatory/indicators",
+             dependencies=auth)
+    def list_observatory_indicators(limit: int = 100, offset: int = 0):
+        lim, off = _pagination(limit, offset)
+        items = []
+        for iid in sorted(observatory.indicators):
+            meta = observatory.indicators[iid]
+            series = observatory.series(iid)
+            items.append({
+                **meta, "observations": len(series),
+                "first_year": series[0]["year"] if series else None,
+                "last_year": series[-1]["year"] if series else None,
+            })
+        page = items[off:off + lim]
+        return {"indicators": page, "count": len(page),
+                "total": len(items), "limit": lim, "offset": off}
+
     @app.get(f"{API_PREFIX}/infinity/observatory/indicators/{{indicator_id}}",
              dependencies=auth)
     def get_observatory_indicator(indicator_id: str):

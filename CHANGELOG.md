@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.48.0 — 2026-01-01 (Observatory indicators list API)
+- API: `GET /api/v1/infinity/observatory/indicators?limit=&offset=` (bearer
+  auth) returns paginated indicator summaries sorted by indicator_id with
+  observation counts and first/last year; count/total/limit/offset contract,
+  invalid params 422.
+- Tests: +1 (222 passed, 1 skipped full suite). Docs:
+  `docs/OBSERVATORY-ANALYTICS.md` updated.
+
 ## v3.47.0 — 2026-01-01 (Hashed token table from 0600 file)
 - `create_app` token-role hashes can come from env `NIRL_API_TOKEN_HASHES`
   (JSON) or, when that is unset, `NIRL_API_TOKEN_HASHES_FILE` (regular 0600

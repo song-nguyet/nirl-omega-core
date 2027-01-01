@@ -19,6 +19,8 @@ claim; no synthetic observations are generated.
   per year using existing min-max normalization; skips years with no data.
 
 ## API
+- `GET /api/v1/infinity/observatory/indicators` (auth; paginated list with
+  observation counts + first/last year, sorted by indicator_id)
 - `GET /api/v1/infinity/observatory/indicators/{id}/analysis` (auth) — returns
   indicator, series, trend, mann_kendall, slope_ci, changepoint.
 - `POST /api/v1/infinity/observatory/composite-series` (auth) body
