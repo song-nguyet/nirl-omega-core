@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.26.0 — 2026-01-01 (Runtime SQLite info/backup/restore CLI)
+- CLI: `runtime-info --db PATH` (integrity, schema_version, nodes/edges/
+  memory counts, runtime_state namespace counts), `runtime-backup --db PATH
+  --out FILE` (integrity-checked SQLite backup with sha256/bytes; refuses
+  overwrite), `runtime-restore --backup FILE --db PATH` (verifies backup
+  integrity, refuses to overwrite destination, returns restored integrity).
+  All fail closed with exit 1 + JSON error on missing/corrupt files.
+- Tests: +2 (185 passed, 1 skipped full suite). Docs:
+  `docs/RUNTIME-BACKUP.md`.
+
 ## v3.25.0 — 2026-01-01 (Ed25519 key management CLI)
 - CLI `keygen --out PATH`: generates seed, writes 0600 file (refuses
   overwrite), prints public key + key fingerprint only (seed value never

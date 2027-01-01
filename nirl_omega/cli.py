@@ -67,6 +67,14 @@ def main(argv=None) -> int:
     rep.add_argument("--ledger", default="evidence/ledger/ledger.jsonl")
     rep.add_argument("--db", default=None, help="optional SQLite runtime/fabric db path")
     rep.add_argument("--out", default=None, help="write Markdown report to this path")
+    rinfo = sub.add_parser("runtime-info", help="show runtime SQLite db info")
+    rinfo.add_argument("--db", required=True)
+    rb = sub.add_parser("runtime-backup", help="backup a runtime SQLite db (refuses overwrite)")
+    rb.add_argument("--db", required=True)
+    rb.add_argument("--out", required=True)
+    rr = sub.add_parser("runtime-restore", help="restore a runtime db backup to a new path")
+    rr.add_argument("--backup", required=True)
+    rr.add_argument("--db", required=True)
     kg = sub.add_parser("keygen", help="generate a 0600 Ed25519 evidence seed file")
     kg.add_argument("--out", required=True)
     ki = sub.add_parser("key-info", help="show public key/fingerprint of a seed file")
@@ -218,6 +226,79 @@ def main(argv=None) -> int:
             print(json.dumps({"status": "FAILED", "error": str(exc)}), file=sys.stderr)
             return 1
         print(json.dumps(out, indent=1, default=str))
+    elif args.cmd == "runtime-info":
+        import sqlite3
+
+        from .durable import DurableStore
+        try:
+            if not Path(args.db).is_file():
+                raise ValueError(f"runtime db not found: {args.db}")
+            dstore = DurableStore(args.db)
+            try:
+                integrity = dstore.integrity_check()
+                nodes = len(dstore.all_nodes())
+                edges = len(dstore.all_edges())
+                memory = len(dstore.all_memory())
+                states = {row[0]: row[1] for row in dstore.conn.execute(
+                    "SELECT namespace, COUNT(*) FROM runtime_state "
+                    "GROUP BY namespace ORDER BY namespace")}
+            finally:
+                dstore.close()
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            print(json.dumps({"status": "FAILED", "error": str(exc)}),
+                  file=sys.stderr)
+            return 1
+        print(json.dumps({
+            "db": str(args.db), "integrity": integrity,
+            "schema_version": integrity.get("schema_version"),
+            "nodes": nodes, "edges": edges, "memory": memory,
+            "states": states,
+        }, indent=1))
+    elif args.cmd == "runtime-backup":
+        import sqlite3
+
+        from .durable import DurableStore
+        try:
+            if not Path(args.db).is_file():
+                raise ValueError(f"runtime db not found: {args.db}")
+            out_path = Path(args.out)
+            if out_path.exists():
+                raise ValueError("output exists; refusing overwrite")
+            dstore = DurableStore(args.db)
+            try:
+                integrity = dstore.integrity_check()
+                info = dstore.backup(out_path)
+            finally:
+                dstore.close()
+            info["integrity"] = integrity
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            print(json.dumps({"status": "FAILED", "error": str(exc)}),
+                  file=sys.stderr)
+            return 1
+        print(json.dumps(info, indent=1))
+    elif args.cmd == "runtime-restore":
+        import sqlite3
+
+        from .durable import DurableStore
+        try:
+            backup_path = Path(args.backup)
+            if not backup_path.is_file():
+                raise ValueError(f"backup file not found: {backup_path}")
+            dest = Path(args.db)
+            if dest.exists():
+                raise ValueError("destination exists; refusing overwrite")
+            restored = DurableStore.restore(backup_path, dest)
+            try:
+                check = restored.integrity_check()
+            finally:
+                restored.close()
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            print(json.dumps({"status": "FAILED", "error": str(exc)}),
+                  file=sys.stderr)
+            return 1
+        print(json.dumps({"db": str(dest), "integrity": check,
+                          "schema_version": check.get("schema_version")},
+                         indent=1))
     elif args.cmd == "keygen":
         from .ledger import (
             LedgerError,
