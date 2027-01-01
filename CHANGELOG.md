@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.24.0 — 2026-01-01 (Dashboard v2 from integrated report)
+- `scripts/build_dashboard.py` now builds the static dashboard from
+  `build_report(...)`: protocols validity, reproducibility counts, audit
+  presence/validity, runtime/ingestion/review/campaign counts, limitations
+  list, plus previous institutes/engines/ledger sections. Signature
+  `build_dashboard(root, db_path=None, audit_log_path=None, ledger_path=None)`.
+- CLI `nirl-omega dashboard [--root PATH] [--db PATH] [--audit-log PATH]
+  [--ledger PATH]` passes options to the renderer and prints info JSON.
+- Tests: +3 (181 passed, 1 skipped full suite). Docs:
+  `docs/DASHBOARD-V2.md`.
+
 ## v3.23.0 — 2026-01-01 (Durable campaign history + campaigns API + report)
 - `run_campaign(..., db_path=...)` persists its full summary in DurableStore
   runtime_state namespace `campaign` and sets `persisted: true` (false when

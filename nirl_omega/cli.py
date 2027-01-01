@@ -14,7 +14,11 @@ def main(argv=None) -> int:
     sub.add_parser("institutes", help="validate the 31 institutes")
     sub.add_parser("compute", help="hardware/compute adapter honesty report")
     sub.add_parser("bench", help="run the benchmark framework, print JSON")
-    sub.add_parser("dashboard", help="render frontend/dashboard/index.html")
+    dash = sub.add_parser("dashboard", help="render frontend/dashboard/index.html")
+    dash.add_argument("--root", default=".")
+    dash.add_argument("--db", default=None)
+    dash.add_argument("--audit-log", default=None)
+    dash.add_argument("--ledger", default=None)
     sub.add_parser("neuralese", help="fetch read-only Neuralese target SHAs")
     sub.add_parser("engines", help="list the Omega-Infinity engine registry")
     verify_p = sub.add_parser("verify", help="strictly verify the evidence ledger")
@@ -123,8 +127,22 @@ def main(argv=None) -> int:
         from .benchmarks import run_benchmarks
         print(json.dumps(run_benchmarks(), indent=1, default=str))
     elif args.cmd == "dashboard":
-        import runpy
-        runpy.run_path("scripts/build_dashboard.py", run_name="__main__")
+        import importlib.util
+        script = (Path(__file__).resolve().parents[1] / "scripts"
+                  / "build_dashboard.py")
+        if not script.is_file():
+            script = Path("scripts/build_dashboard.py")
+        spec = importlib.util.spec_from_file_location("build_dashboard", script)
+        if spec is None or spec.loader is None:
+            print(json.dumps({"status": "FAILED",
+                              "error": "dashboard script not found"}),
+                  file=sys.stderr)
+            return 1
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        print(json.dumps(mod.build_dashboard(
+            args.root, db_path=args.db, audit_log_path=args.audit_log,
+            ledger_path=args.ledger)))
     elif args.cmd == "neuralese":
         from .neuralese_integration import fetch_all
         print(json.dumps(fetch_all(), indent=1, default=str))
