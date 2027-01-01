@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.50.0 — 2026-01-01 (Claims + review-cases list filters)
+- `GET /api/v1/claims` adds exact filters `status` (validated against claim
+  status vocabulary -> 422 invalid), `proposer`, `source_repo`, applied
+  before total/pagination; response adds `filters`.
+- `GET /api/v1/review-cases` adds exact filters `author`, `claim_id` applied
+  before total/pagination; response adds `filters`.
+- Tests: +2 (225 passed, 1 skipped full suite). Docs:
+  CLAIM-REGISTRY / REVIEW-CASES-API updated.
+
 ## v3.49.0 — 2026-01-01 (Audit log filters)
 - `GET /api/v1/audit` adds exact filters `actor`, `action`, `outcome` applied
   before total/pagination; response adds `filters` object.

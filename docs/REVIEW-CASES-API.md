@@ -18,7 +18,8 @@ level before its evidence exists or out of order returns 422.
 
 ## Endpoints (bearer auth)
 - `POST /api/v1/review-cases` (researcher) -> 201 case
-- `GET /api/v1/review-cases` -> list + count
+- `GET /api/v1/review-cases?limit=&offset=&author=&claim_id=` -> paginated
+  list + count + total + filters
 - `GET /api/v1/review-cases/{case_id}` -> full case (evidence, approvals,
   current_level)
 - `POST /api/v1/review-cases/{case_id}/evidence` (researcher; permission

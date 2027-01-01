@@ -18,7 +18,8 @@ provenance and evidence-gated transitions.
 
 ## API (bearer auth)
 - `POST /api/v1/claims` (researcher) -> 201 claim
-- `GET /api/v1/claims` -> list + count + summary
+- `GET /api/v1/claims?limit=&offset=&status=&proposer=&source_repo=` ->
+  paginated list + count + total + filters + summary (invalid status -> 422)
 - `GET /api/v1/claims/{claim_id}` -> full claim (404 unknown)
 - `POST /api/v1/claims/{claim_id}/status` (reviewer) body
   `{status, evidence_refs, reviewer, coi_declaration}` -> 200 updated claim

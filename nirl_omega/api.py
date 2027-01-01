@@ -44,6 +44,7 @@ from .agents import get_role, list_roles
 from .benchmarks import _BENCHMARKS, run_benchmarks
 from .bundle import verify_bundle
 from .campaign import get_campaign, list_campaigns
+from .claims import STATUSES as CLAIM_STATUSES
 from .claims import ClaimRegistry
 from .database import Database, storage_adapters
 from .federation import connector_metadata, list_connectors
@@ -1144,12 +1145,28 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
         return claim
 
     @app.get(f"{API_PREFIX}/claims", dependencies=auth)
-    def list_claims(limit: int = 100, offset: int = 0):
+    def list_claims(limit: int = 100, offset: int = 0,
+                    status: str | None = None,
+                    proposer: str | None = None,
+                    source_repo: str | None = None):
         lim, off = _pagination(limit, offset)
+        if status is not None and status not in CLAIM_STATUSES:
+            raise HTTPException(status_code=422,
+                                detail=f"status must be one of {CLAIM_STATUSES}")
         all_claims = claims_registry.list_claims()
+        if status is not None:
+            all_claims = [c for c in all_claims if c.get("status") == status]
+        if proposer is not None:
+            all_claims = [c for c in all_claims
+                          if c.get("proposer") == proposer]
+        if source_repo is not None:
+            all_claims = [c for c in all_claims
+                          if c.get("source_repo") == source_repo]
         page = all_claims[off:off + lim]
         return {"count": len(page), "total": len(all_claims),
                 "limit": lim, "offset": off, "claims": page,
+                "filters": {"status": status, "proposer": proposer,
+                            "source_repo": source_repo},
                 "summary": claims_registry.summary()}
 
     @app.get(f"{API_PREFIX}/claims/{{claim_id}}", dependencies=auth)
@@ -1276,13 +1293,21 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
         return case.to_dict()
 
     @app.get(f"{API_PREFIX}/review-cases", dependencies=auth)
-    def list_review_cases(limit: int = 100, offset: int = 0):
+    def list_review_cases(limit: int = 100, offset: int = 0,
+                          author: str | None = None,
+                          claim_id: str | None = None):
         lim, off = _pagination(limit, offset)
         cases = [review_manager.cases[k].to_dict()
                  for k in sorted(review_manager.cases)]
+        if author is not None:
+            cases = [c for c in cases if c.get("author") == author]
+        if claim_id is not None:
+            cases = [c for c in cases if c.get("claim_id") == claim_id]
         page = cases[off:off + lim]
         return {"count": len(page), "total": len(cases), "limit": lim,
-                "offset": off, "cases": page}
+                "offset": off, "filters": {"author": author,
+                                           "claim_id": claim_id},
+                "cases": page}
 
     @app.get(f"{API_PREFIX}/review-cases/{{case_id}}", dependencies=auth)
     def get_review_case(case_id: str):
