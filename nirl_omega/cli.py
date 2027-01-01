@@ -111,6 +111,32 @@ def main(argv=None) -> int:
     av = sub.add_parser("audit-verify",
                         help="verify an API audit log JSONL hash chain")
     av.add_argument("--log", required=True)
+    rca = sub.add_parser("review-case-add", help="create a review case")
+    rca.add_argument("--db", required=True)
+    rca.add_argument("--claim-id", required=True)
+    rca.add_argument("--title", required=True)
+    rca.add_argument("--author", required=True)
+    rca.add_argument("--affiliation", default="")
+    rca.add_argument("--agent", action="append", default=None)
+    rcl = sub.add_parser("review-cases-list", help="list review cases")
+    rcl.add_argument("--db", required=True)
+    rcs = sub.add_parser("review-case-show", help="show one review case")
+    rcs.add_argument("--db", required=True)
+    rcs.add_argument("--id", required=True)
+    rce = sub.add_parser("review-case-evidence", help="add evidence to a review case")
+    rce.add_argument("--db", required=True)
+    rce.add_argument("--id", required=True)
+    rce.add_argument("--kind", required=True)
+    rce.add_argument("--reference", required=True)
+    rce.add_argument("--submitted-by", default="")
+    rcap = sub.add_parser("review-case-approve", help="approve a review level")
+    rcap.add_argument("--db", required=True)
+    rcap.add_argument("--id", required=True)
+    rcap.add_argument("--level", required=True)
+    rcap.add_argument("--reviewer", required=True)
+    rcap.add_argument("--affiliation", default="")
+    rcap.add_argument("--coi", default="")
+    rcap.add_argument("--affiliated", action="store_true")
     ca = sub.add_parser("claims-add", help="register a claim in the durable registry")
     ca.add_argument("--db", required=True)
     ca.add_argument("--claim-id", required=True)
@@ -526,6 +552,70 @@ def main(argv=None) -> int:
         result = log.verify_chain()
         print(json.dumps(result, indent=1))
         return 0 if result.get("valid") else 1
+    elif args.cmd in ("review-case-add", "review-cases-list",
+                      "review-case-show", "review-case-evidence",
+                      "review-case-approve"):
+        from .durable import DurableStore
+        from .review import ReviewCase, ReviewManager
+
+        def _load_reviews(db_path):
+            manager = ReviewManager()
+            if Path(db_path).is_file():
+                dstore = DurableStore(db_path)
+                try:
+                    for row in dstore.all_state("review_case"):
+                        case = ReviewCase.from_dict(row["payload"])
+                        manager.cases[case.case_id] = case
+                finally:
+                    dstore.close()
+            return manager
+
+        def _save_review(db_path, case):
+            dstore = DurableStore(db_path)
+            try:
+                dstore.save_state("review_case", case.case_id, case.to_dict())
+            finally:
+                dstore.close()
+
+        try:
+            manager = _load_reviews(args.db)
+            if args.cmd == "review-case-add":
+                case = manager.create_case(
+                    args.claim_id, args.title, args.author,
+                    author_affiliation=args.affiliation,
+                    agents=args.agent or [])
+                _save_review(args.db, case)
+                print(json.dumps(case.to_dict(), indent=1, default=str))
+            elif args.cmd == "review-cases-list":
+                cases = [manager.cases[k].to_dict()
+                         for k in sorted(manager.cases)]
+                print(json.dumps({"count": len(cases), "cases": cases},
+                                 indent=1, default=str))
+            elif args.cmd == "review-case-show":
+                print(json.dumps(manager.get_case(args.id).to_dict(),
+                                 indent=1, default=str))
+            elif args.cmd == "review-case-evidence":
+                record = manager.add_evidence(
+                    args.id, args.kind, args.reference,
+                    submitted_by=args.submitted_by)
+                case = manager.cases[args.id]
+                _save_review(args.db, case)
+                print(json.dumps({"case_id": args.id, "record": record},
+                                 indent=1, default=str))
+            else:
+                record = manager.approve(
+                    args.id, args.level, args.reviewer,
+                    reviewer_affiliation=args.affiliation,
+                    affiliated=args.affiliated,
+                    coi_declaration=args.coi)
+                case = manager.cases[args.id]
+                _save_review(args.db, case)
+                print(json.dumps({"record": record, "case": case.to_dict()},
+                                 indent=1, default=str))
+        except (KeyError, ValueError, TypeError, OSError) as exc:
+            print(json.dumps({"status": "FAILED", "error": str(exc)}),
+                  file=sys.stderr)
+            return 1
     elif args.cmd in ("claims-add", "claims-list", "claims-show",
                       "claims-set-status"):
         from .claims import ClaimRegistry

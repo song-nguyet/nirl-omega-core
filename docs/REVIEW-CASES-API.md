@@ -31,6 +31,18 @@ Unknown case -> 404; validation/gate failures -> 422; wrong role -> 403.
 With `fabric_db_path`, every case mutation is saved in DurableStore
 runtime_state namespace `review_case` and reloaded at app startup.
 
+## CLI (v3.37.0)
+- `nirl-omega review-case-add --db PATH --claim-id ID --title T --author A
+  [--affiliation AF] [--agent NAME ...]`
+- `nirl-omega review-cases-list --db PATH`
+- `nirl-omega review-case-show --db PATH --id CASE`
+- `nirl-omega review-case-evidence --db PATH --id CASE --kind KIND
+  --reference REF [--submitted-by NAME]`
+- `nirl-omega review-case-approve --db PATH --id CASE --level E0..E4
+  --reviewer NAME [--affiliation AF] [--coi TEXT] [--affiliated]`
+Same sequential/evidence/COI/E4 gates as the API; persisted in namespace
+`review_case`; failures print JSON to stderr and exit 1.
+
 ## Tests
 `tests/test_review_cases_api.py`: full E0->E4 lifecycle, sequential/evidence
 rejections, E4 self/agent/affiliation/affiliated blocks, valid unaffiliated

@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.37.0 — 2026-01-01 (Review-case CLI)
+- CLI: `review-case-add --db PATH --claim-id --title --author
+  [--affiliation] [--agent ...]`, `review-cases-list --db`, `review-case-show
+  --db --id`, `review-case-evidence --db --id --kind --reference
+  [--submitted-by]`, `review-case-approve --db --id --level --reviewer
+  [--affiliation --coi --affiliated]`. Enforces the same ReviewManager E0-E4
+  gates and persists cases in DurableStore namespace `review_case`.
+- Tests: +1 (205 passed, 1 skipped full suite). Docs:
+  `docs/REVIEW-CASES-API.md` updated.
+
 ## v3.36.0 — 2026-01-01 (Claim registry CLI)
 - CLI: `claims-add --db PATH --claim-id --statement --provenance
   [--source-repo --commit-sha --proposer]`, `claims-list --db`, `claims-show
