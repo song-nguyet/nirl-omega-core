@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.49.0 — 2026-01-01 (Audit log filters)
+- `GET /api/v1/audit` adds exact filters `actor`, `action`, `outcome` applied
+  before total/pagination; response adds `filters` object.
+- Tests: +1 (223 passed, 1 skipped full suite). Docs:
+  `docs/AUDIT-LOG.md` updated.
+
 ## v3.48.0 — 2026-01-01 (Observatory indicators list API)
 - API: `GET /api/v1/infinity/observatory/indicators?limit=&offset=` (bearer
   auth) returns paginated indicator summaries sorted by indicator_id with

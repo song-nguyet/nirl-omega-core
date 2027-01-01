@@ -1241,15 +1241,26 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
 
     @app.get(f"{API_PREFIX}/audit", dependencies=auth)
     def list_audit_events(limit: int = 100, offset: int = 0,
+                          actor: str | None = None,
+                          action: str | None = None,
+                          outcome: str | None = None,
                           role: str = Depends(require_role("view_audit"))):
         lim, off = _pagination(limit, offset)
         events = audit.events()
+        if actor is not None:
+            events = [e for e in events if e.get("actor") == actor]
+        if action is not None:
+            events = [e for e in events if e.get("action") == action]
+        if outcome is not None:
+            events = [e for e in events if e.get("outcome") == outcome]
         total = len(events)
         end = max(0, total - off)
         start = max(0, end - lim)
         page = events[start:end]
         return {"count": len(page), "total": total, "limit": lim,
                 "offset": off, "events": page,
+                "filters": {"actor": actor, "action": action,
+                            "outcome": outcome},
                 "chain": audit.verify_chain()}
 
     @app.post(f"{API_PREFIX}/review-cases", status_code=201, dependencies=auth)
