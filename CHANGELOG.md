@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.22.0 — 2026-01-01 (Pipeline v2: attaches E0/E1 review case, no self-approval)
+- `run_research_pipeline` now creates a `ReviewManager` case for the recorded
+  E1 evidence and attaches proposer-submitted evidence: claim_statement,
+  falsification_condition, simulation_record (ledger record + result hash),
+  baseline_record. Case stays at current_level None (approved False,
+  missing_for_e1 []) so an independent reviewer must approve; no self-approval.
+- Summary adds `review_case` {case_id, current_level, evidence_kinds,
+  missing_for_e1, approved, note}; case persisted in `review_case` namespace
+  when db_path is used and visible via `GET /api/v1/review-cases/{id}`.
+- Tests: updated pipeline assertions (176 passed, 1 skipped full suite).
+- Docs: `docs/RESEARCH-PIPELINE.md` updated.
+
 ## v3.21.0 — 2026-01-01 (Report v2: protocols, audit, ingestion, review cases)
 - `build_report(..., audit_log_path=None)` now includes: `protocols`
   (verify_protocols 60/17/43), `audit` chain verification (present/valid,

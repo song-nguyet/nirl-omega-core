@@ -50,6 +50,13 @@ def test_pipeline_end_to_end_with_bundle_and_report(tmp_path):
     assert summary["report"]["ledger_valid"] is True
     assert summary["report"]["reproduced"] == 1
     assert summary["report_markdown"] == str(report_path)
+    review = summary["review_case"]
+    assert review["case_id"].startswith("rev-")
+    assert review["current_level"] is None
+    assert review["approved"] is False
+    assert review["missing_for_e1"] == []
+    assert {"claim_statement", "falsification_condition",
+            "simulation_record", "baseline_record"} <= set(review["evidence_kinds"])
 
     # ledger persists and verifies with the pinned key
     led = Ledger(ledger_path)
@@ -80,6 +87,14 @@ def test_pipeline_end_to_end_with_bundle_and_report(tmp_path):
               params={"term": "LambdaCDM"})
     assert r.status_code == 200 and r.json()["records"][0]["category"] == (
         "unverified_hypothesis")
+    r = c.get(f"/api/v1/review-cases/{review['case_id']}", headers=AUTH)
+    assert r.status_code == 200
+    case = r.json()
+    assert case["current_level"] is None
+    assert case["approvals"] == []
+    assert {"claim_statement", "falsification_condition",
+            "simulation_record", "baseline_record"} <= {
+        e["kind"] for e in case["evidence"]}
 
 
 def test_pipeline_without_optional_outputs(tmp_path):

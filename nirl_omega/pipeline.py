@@ -20,6 +20,7 @@ from .infinity import (
 from .ledger import Ledger, public_key_of
 from .report import build_report, write_markdown
 from .reproduce import EXPERIMENTS, record_experiment
+from .review import ReviewManager
 
 PIPELINE_STEPS = 16  # stop before independent_verification (index 16)
 
@@ -76,8 +77,34 @@ def run_research_pipeline(
                f"Working hypothesis for: {title} (not independently verified)",
                proposer)
 
+    raw = record.get("raw_result") or {}
+    lab_result = raw.get("result") if isinstance(raw, dict) else {}
+    if not isinstance(lab_result, dict):
+        lab_result = {}
+    review_manager = ReviewManager()
+    case = review_manager.create_case(
+        record["claim_id"], f"Research pipeline: {title}", proposer,
+        author_affiliation="", agents=["nirl-pipeline"])
+    review_manager.add_evidence(
+        case.case_id, "claim_statement", f"project:{project.project_id}",
+        submitted_by=proposer)
+    review_manager.add_evidence(
+        case.case_id, "falsification_condition",
+        str(lab_result.get("falsification_condition")
+            or "stated in the experiment protocol"),
+        submitted_by=proposer)
+    review_manager.add_evidence(
+        case.case_id, "simulation_record",
+        f"ledger:{record['record_hash']}; result_sha256:{run_sha}",
+        submitted_by=proposer)
+    review_manager.add_evidence(
+        case.case_id, "baseline_record",
+        str(lab_result.get("baseline") or "stated in the lab result"),
+        submitted_by=proposer)
+
     if db_path is not None and fabric.store is not None:
         fabric.store.save_state("workflow", project.project_id, project.to_dict())
+        fabric.store.save_state("review_case", case.case_id, case.to_dict())
 
     verify = ledger.verify(expected_public_key=public_key)
     summary: dict = {
@@ -103,6 +130,14 @@ def run_research_pipeline(
         "fabric": {"nodes": len(fabric.nodes), "edges": len(fabric.edges)},
         "memory": {"record_id": memory_id,
                    "category": "unverified_hypothesis", "promoted": False},
+        "review_case": {
+            "case_id": case.case_id, "current_level": case.current_level,
+            "evidence_kinds": sorted(case.evidence_kinds()),
+            "missing_for_e1": case.missing_for("E1"),
+            "approved": False,
+            "note": ("evidence attached by the pipeline as proposer; an "
+                     "independent reviewer must approve; no self-approval"),
+        },
         "bundle": None,
         "report": None,
         "report_markdown": None,
