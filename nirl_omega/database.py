@@ -137,12 +137,12 @@ class Database:
         self._audit(f"create:{table}", row["id"])
         return row
 
-    def _list(self, table: str, limit: int = 100) -> list[dict]:
+    def _list(self, table: str, limit: int = 100, offset: int = 0) -> list[dict]:
         if table not in TABLES:
             raise ValueError(f"unknown table {table!r}")
         rows = self.conn.execute(
-            f"SELECT * FROM {table} ORDER BY created_at, id LIMIT ?",  # nosec B608 - table/columns whitelisted, values parameterised
-            (max(1, min(limit, 1000)),)).fetchall()
+            f"SELECT * FROM {table} ORDER BY created_at, id LIMIT ? OFFSET ?",  # nosec B608 - table/columns whitelisted, values parameterised
+            (max(1, min(limit, 1000)), max(0, int(offset)))).fetchall()
         return [dict(r) for r in rows]
 
     def _get(self, table: str, row_id: str) -> dict | None:
@@ -168,8 +168,8 @@ class Database:
             row["id"] = project_id
         return self._insert("projects", row, "create_project")
 
-    def list_projects(self, limit: int = 100) -> list[dict]:
-        return self._list("projects", limit)
+    def list_projects(self, limit: int = 100, offset: int = 0) -> list[dict]:
+        return self._list("projects", limit, offset)
 
     def get_project(self, project_id: str) -> dict | None:
         return self._get("projects", project_id)
@@ -186,8 +186,8 @@ class Database:
             row["id"] = hypothesis_id
         return self._insert("hypotheses", row, "create_hypothesis")
 
-    def list_hypotheses(self, limit: int = 100) -> list[dict]:
-        return self._list("hypotheses", limit)
+    def list_hypotheses(self, limit: int = 100, offset: int = 0) -> list[dict]:
+        return self._list("hypotheses", limit, offset)
 
     def create_experiment(self, name: str, hypothesis_id: str | None = None,
                           random_seed: int | None = None,
@@ -198,8 +198,8 @@ class Database:
             row["id"] = experiment_id
         return self._insert("experiments", row, "create_experiment")
 
-    def list_experiments(self, limit: int = 100) -> list[dict]:
-        return self._list("experiments", limit)
+    def list_experiments(self, limit: int = 100, offset: int = 0) -> list[dict]:
+        return self._list("experiments", limit, offset)
 
     def add_evidence(self, evidence_level: str, status: str,
                      experiment_id: str | None = None,
@@ -217,8 +217,8 @@ class Database:
             row["id"] = evidence_id
         return self._insert("evidence", row, "submit_evidence")
 
-    def list_evidence(self, limit: int = 100) -> list[dict]:
-        return self._list("evidence", limit)
+    def list_evidence(self, limit: int = 100, offset: int = 0) -> list[dict]:
+        return self._list("evidence", limit, offset)
 
     def add_review(self, hypothesis_id: str, reviewer: str, verdict: str,
                    affiliated: bool = False, review_id: str | None = None) -> dict:
@@ -228,11 +228,11 @@ class Database:
             row["id"] = review_id
         return self._insert("reviews", row, "review")
 
-    def list_reviews(self, limit: int = 100) -> list[dict]:
-        return self._list("reviews", limit)
+    def list_reviews(self, limit: int = 100, offset: int = 0) -> list[dict]:
+        return self._list("reviews", limit, offset)
 
-    def list_audit_events(self, limit: int = 100) -> list[dict]:
-        return self._list("audit_events", limit)
+    def list_audit_events(self, limit: int = 100, offset: int = 0) -> list[dict]:
+        return self._list("audit_events", limit, offset)
 
     def counts(self) -> dict:
         return {t: self.conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]  # nosec B608 - table/columns whitelisted, values parameterised

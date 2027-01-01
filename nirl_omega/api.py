@@ -297,6 +297,14 @@ class KalmanSmoothIn(BaseModel):
     steps: list[KalmanSmoothStep] = Field(min_length=1, max_length=500)
 
 
+def _pagination(limit: int, offset: int) -> tuple[int, int]:
+    if limit < 1:
+        raise HTTPException(status_code=422, detail="limit must be >= 1")
+    if offset < 0:
+        raise HTTPException(status_code=422, detail="offset must be >= 0")
+    return min(limit, RESOURCE_LIMITS["max_page_size"]), offset
+
+
 def _json_safe(value):
     """Convert numpy scalars/arrays from engine results into JSON types."""
     if isinstance(value, dict):
@@ -551,8 +559,11 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
             raise HTTPException(status_code=404, detail="institute not found")
 
     @app.get(f"{API_PREFIX}/projects", dependencies=auth)
-    def list_projects():
-        return {"projects": db.list_projects()}
+    def list_projects(limit: int = 100, offset: int = 0):
+        lim, off = _pagination(limit, offset)
+        rows = db.list_projects(limit=lim, offset=off)
+        return {"projects": rows, "count": len(rows),
+                "total": db.counts()["projects"], "limit": lim, "offset": off}
 
     @app.post(f"{API_PREFIX}/projects", status_code=201, dependencies=auth)
     def create_project(body: ProjectIn,
@@ -561,8 +572,11 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
         return db.create_project(body.name, body.institute_id, body.description)
 
     @app.get(f"{API_PREFIX}/hypotheses", dependencies=auth)
-    def list_hypotheses():
-        return {"hypotheses": db.list_hypotheses()}
+    def list_hypotheses(limit: int = 100, offset: int = 0):
+        lim, off = _pagination(limit, offset)
+        rows = db.list_hypotheses(limit=lim, offset=off)
+        return {"hypotheses": rows, "count": len(rows),
+                "total": db.counts()["hypotheses"], "limit": lim, "offset": off}
 
     @app.post(f"{API_PREFIX}/hypotheses", status_code=201, dependencies=auth)
     def create_hypothesis(body: HypothesisIn,
@@ -575,8 +589,11 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
             raise HTTPException(status_code=422, detail=str(exc))
 
     @app.get(f"{API_PREFIX}/experiments", dependencies=auth)
-    def list_experiments():
-        return {"experiments": db.list_experiments()}
+    def list_experiments(limit: int = 100, offset: int = 0):
+        lim, off = _pagination(limit, offset)
+        rows = db.list_experiments(limit=lim, offset=off)
+        return {"experiments": rows, "count": len(rows),
+                "total": db.counts()["experiments"], "limit": lim, "offset": off}
 
     @app.post(f"{API_PREFIX}/experiments", status_code=201, dependencies=auth)
     def create_experiment(body: ExperimentIn,
@@ -585,8 +602,11 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
         return db.create_experiment(body.name, body.hypothesis_id, body.random_seed)
 
     @app.get(f"{API_PREFIX}/evidence", dependencies=auth)
-    def list_evidence():
-        return {"evidence": db.list_evidence()}
+    def list_evidence(limit: int = 100, offset: int = 0):
+        lim, off = _pagination(limit, offset)
+        rows = db.list_evidence(limit=lim, offset=off)
+        return {"evidence": rows, "count": len(rows),
+                "total": db.counts()["evidence"], "limit": lim, "offset": off}
 
     @app.post(f"{API_PREFIX}/evidence", status_code=201, dependencies=auth)
     def submit_evidence(body: EvidenceIn,
@@ -600,8 +620,11 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
             raise HTTPException(status_code=422, detail=str(exc))
 
     @app.get(f"{API_PREFIX}/reviews", dependencies=auth)
-    def list_reviews():
-        return {"reviews": db.list_reviews()}
+    def list_reviews(limit: int = 100, offset: int = 0):
+        lim, off = _pagination(limit, offset)
+        rows = db.list_reviews(limit=lim, offset=off)
+        return {"reviews": rows, "count": len(rows),
+                "total": db.counts()["reviews"], "limit": lim, "offset": off}
 
     @app.post(f"{API_PREFIX}/reviews", status_code=201, dependencies=auth)
     def create_review(body: ReviewIn,
@@ -1018,9 +1041,12 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
         return claim
 
     @app.get(f"{API_PREFIX}/claims", dependencies=auth)
-    def list_claims():
-        return {"count": len(claims_registry.claims),
-                "claims": claims_registry.list_claims(),
+    def list_claims(limit: int = 100, offset: int = 0):
+        lim, off = _pagination(limit, offset)
+        all_claims = claims_registry.list_claims()
+        page = all_claims[off:off + lim]
+        return {"count": len(page), "total": len(all_claims),
+                "limit": lim, "offset": off, "claims": page,
                 "summary": claims_registry.summary()}
 
     @app.get(f"{API_PREFIX}/claims/{{claim_id}}", dependencies=auth)
@@ -1045,17 +1071,21 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
         return claim
 
     @app.get(f"{API_PREFIX}/campaigns", dependencies=auth)
-    def list_campaigns_endpoint():
+    def list_campaigns_endpoint(limit: int = 100, offset: int = 0):
+        lim, off = _pagination(limit, offset)
         dbp = app.state.fabric_db_path
         if not dbp:
-            return {"count": 0, "campaigns": [],
+            return {"count": 0, "total": 0, "limit": lim, "offset": off,
+                    "campaigns": [],
                     "note": "no persistent runtime db configured"}
         items = list_campaigns(dbp)
         keys = ("campaign_id", "campaign_name", "experiments",
                 "records_recorded", "passed", "failed", "reproducibility",
                 "e4", "report_markdown", "persisted")
         compact = [{k: it.get(k) for k in keys} for it in items]
-        return {"count": len(items), "campaigns": compact}
+        page = compact[off:off + lim]
+        return {"count": len(page), "total": len(compact), "limit": lim,
+                "offset": off, "campaigns": page}
 
     @app.get(f"{API_PREFIX}/campaigns/{{campaign_id}}", dependencies=auth)
     def get_campaign_endpoint(campaign_id: str):
@@ -1065,9 +1095,13 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
             raise HTTPException(status_code=404, detail="campaign not found")
 
     @app.get(f"{API_PREFIX}/ingestion", dependencies=auth)
-    def list_ingestion(connector: str | None = None):
+    def list_ingestion(connector: str | None = None, limit: int = 100,
+                       offset: int = 0):
+        lim, off = _pagination(limit, offset)
         entries = ingest_store.list_entries(connector=connector)
-        return {"count": len(entries), "entries": entries,
+        page = entries[off:off + lim]
+        return {"count": len(page), "total": len(entries), "limit": lim,
+                "offset": off, "entries": page,
                 "verification": ingest_store.verify_all(connector=connector)}
 
     @app.get(f"{API_PREFIX}/ingestion/{{ingest_id}}", dependencies=auth)
@@ -1109,10 +1143,13 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
         return case.to_dict()
 
     @app.get(f"{API_PREFIX}/review-cases", dependencies=auth)
-    def list_review_cases():
+    def list_review_cases(limit: int = 100, offset: int = 0):
+        lim, off = _pagination(limit, offset)
         cases = [review_manager.cases[k].to_dict()
                  for k in sorted(review_manager.cases)]
-        return {"count": len(cases), "cases": cases}
+        page = cases[off:off + lim]
+        return {"count": len(page), "total": len(cases), "limit": lim,
+                "offset": off, "cases": page}
 
     @app.get(f"{API_PREFIX}/review-cases/{{case_id}}", dependencies=auth)
     def get_review_case(case_id: str):

@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.29.0 — 2026-01-01 (API pagination: limit/offset with max_page_size)
+- Database `_list` + list_* support offset; API list endpoints accept
+  `limit` (default 100, capped at RESOURCE_LIMITS max_page_size=200) and
+  `offset` (>=0), returning page + `count` (page length), `total`, `limit`,
+  `offset`; invalid params -> 422.
+- Applied to DB lists (/projects, /hypotheses, /experiments, /evidence,
+  /reviews), in-memory/service lists (/review-cases, /claims, /campaigns,
+  /ingestion with connector filter preserved).
+- Tests: +2 (191 passed, 1 skipped full suite). Docs:
+  `docs/API-PAGINATION.md`.
+
 ## v3.28.0 — 2026-01-01 (Runtime JSON export/import with runtime_state + CLI)
 - DurableStore `export_json` now includes all `runtime_state` rows
   (namespace, item_id, payload, version, updated_at) in the checksummed
