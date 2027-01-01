@@ -407,6 +407,7 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
     app.state.ingestion = ingest_store
     app.state.ledger_path = resolved_ledger
     app.state.fabric_db_path = fabric_db_path
+    app.state.audit_log_path = resolved_audit_path
 
     # -- middleware: limits, headers, request-id, rate limit + audit log ------
     def stamp_security_headers(response, request_id: str):
@@ -1074,7 +1075,8 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
     @app.get(f"{API_PREFIX}/report", dependencies=auth)
     def research_report():
         return build_report(ledger_path=resolved_ledger,
-                            db_path=app.state.fabric_db_path)
+                            db_path=app.state.fabric_db_path,
+                            audit_log_path=resolved_audit_path)
 
     @app.post(f"{API_PREFIX}/ledger/verify-checkpoint", dependencies=auth)
     def ledger_verify_checkpoint(body: LedgerCheckpointIn):

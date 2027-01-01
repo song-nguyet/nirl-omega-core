@@ -19,9 +19,13 @@ from .infinity import (
     WorldModel,
     validate_registries,
 )
+from .infinity.protocols import verify_protocols
+from .ingestion import IngestionStore
 from .institutes import validate_institutes
 from .ledger import Ledger
 from .reproduce import reproduce_record
+from .review import ReviewCase
+from .security import AuditLog
 
 
 def _audit_reproducibility(records: list[dict]) -> dict:
@@ -106,18 +110,57 @@ def _runtime_section(db_path) -> dict:
                                "error": "stored observatory invalid"}
         else:
             obs_summary = {"indicators": 0, "observations": 0}
+        ing = IngestionStore(db_path=db_path)
+        try:
+            ing_entries = ing.list_entries()
+            ing_ver = ing.verify_all()
+        finally:
+            if ing.store is not None:
+                ing.store.close()
+        review_rows = store.all_state("review_case")
+        review_valid = 0
+        levels: Counter = Counter()
+        for row in review_rows:
+            try:
+                case = ReviewCase.from_dict(row["payload"])
+                review_valid += 1
+                levels[str(case.current_level)] += 1
+            except (KeyError, TypeError, ValueError):
+                pass
         return {"present": True, "db_path": str(db_path),
                 "fabric_nodes": len(nodes), "fabric_edges": len(edges),
                 "memory_records": len(memory),
                 "workflows": len(wf_rows), "workflows_valid": wf_valid,
                 "world_models": len(wm_rows),
                 "world_models_valid": wm_valid,
-                "observatory": obs_summary}
+                "observatory": obs_summary,
+                "ingestion": {"entries": len(ing_entries),
+                              "valid": ing_ver["valid"],
+                              "errors": ing_ver["errors"]},
+                "review_cases": len(review_rows),
+                "review_cases_valid": review_valid,
+                "review_levels": dict(levels)}
     finally:
         store.close()
 
 
-def build_report(ledger_path=None, db_path=None, root: str | Path = ".") -> dict:
+def _audit_section(audit_log_path) -> dict:
+    if not audit_log_path:
+        return {"present": False, "note": "audit log path not provided"}
+    p = Path(audit_log_path)
+    if not p.is_file():
+        return {"present": False, "path": str(p),
+                "note": "audit log file not found"}
+    try:
+        log = AuditLog(path=p)
+        return {"present": True, "path": str(p), "verify": log.verify_chain()}
+    except ValueError as exc:
+        return {"present": True, "path": str(p),
+                "verify": {"valid": False, "errors": [str(exc)]}}
+
+
+def build_report(ledger_path=None, db_path=None, root: str | Path = ".",
+                 audit_log_path=None) -> dict:
     root = Path(root)
     if ledger_path is None:
         ledger_path = root / "evidence" / "ledger" / "ledger.jsonl"
@@ -135,7 +178,9 @@ def build_report(ledger_path=None, db_path=None, root: str | Path = ".") -> dict
         },
         "institutes": validate_institutes(),
         "registries": registries,
+        "protocols": verify_protocols(),
         "ledger": _ledger_section(ledger_path),
+        "audit": _audit_section(audit_log_path),
         "runtime": _runtime_section(db_path),
         "limitations": [
             ("E4 independent reproduction: NOT_RUN (requires an unaffiliated "
@@ -175,6 +220,11 @@ def render_markdown(report: dict) -> str:
                  f"| Foundations: {reg['foundations']} | Engines: {reg['engines']} "
                  f"({reg['engines_tested']} tested)")
     lines.append("")
+    prot = report["protocols"]
+    lines.append("## Protocols")
+    lines.append(f"Protocols valid: {prot['valid']} | Count: {prot['count']} | "
+                 f"Tested: {prot['tested']} | Proposed: {prot['proposed']}")
+    lines.append("")
     led = report["ledger"]
     lines.append("## Ledger")
     lines.append(f"Ledger valid: {led['verify'].get('valid')} | Records: {led['records']}")
@@ -197,6 +247,16 @@ def render_markdown(report: dict) -> str:
             lines.append(f"| {r.get('experiment')} | {r.get('claim_id')} | "
                          f"{r.get('verdict')} |")
     lines.append("")
+    aud = report["audit"]
+    lines.append("## Audit Log")
+    if aud.get("present"):
+        lines.append(f"Audit log valid: {aud['verify'].get('valid')}")
+        if aud["verify"].get("errors"):
+            lines.append("Audit errors: " +
+                         "; ".join(map(str, aud["verify"]["errors"][:5])))
+    else:
+        lines.append("Audit log: not provided")
+    lines.append("")
     lines.append("## Runtime")
     rt = report["runtime"]
     if rt.get("present"):
@@ -208,6 +268,11 @@ def render_markdown(report: dict) -> str:
         obs = rt["observatory"]
         lines.append(f"Observatory indicators: {obs.get('indicators')} | "
                      f"Observations: {obs.get('observations')}")
+        ing = rt.get("ingestion", {})
+        lines.append(f"Ingestion entries: {ing.get('entries', 0)} | "
+                     f"valid: {ing.get('valid')}")
+        lines.append(f"Review cases: {rt.get('review_cases', 0)} "
+                     f"(valid: {rt.get('review_cases_valid', 0)})")
     else:
         lines.append("Runtime state not provided (in-memory or persisted DB not supplied).")
     lines.append("")

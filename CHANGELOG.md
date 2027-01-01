@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.21.0 — 2026-01-01 (Report v2: protocols, audit, ingestion, review cases)
+- `build_report(..., audit_log_path=None)` now includes: `protocols`
+  (verify_protocols 60/17/43), `audit` chain verification (present/valid,
+  tampered audit flagged fail-closed; missing path/file labelled), and in
+  runtime: `ingestion` entry count/verification + `review_cases` count,
+  valid serialization count and level distribution.
+- Markdown report adds `## Protocols` and `## Audit Log` sections and
+  ingestion/review lines in `## Runtime`.
+- API `GET /api/v1/report` passes configured audit log path.
+- Tests: +2 (176 passed, 1 skipped full suite). Docs:
+  `docs/RESEARCH-REPORT.md` updated.
+
 ## v3.20.0 — 2026-01-01 (Review-case API wiring ReviewManager E0-E4 gates)
 - `ReviewCase.from_dict` serialization; API now exposes the full independent
   review engine (previously only a simple DB reviews endpoint):
