@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.32.0 — 2026-01-01 (Rate-limit buckets per valid bearer token)
+- API middleware now keys the sliding-window rate limiter by the SHA-256
+  prefix of a VALID bearer token (`token:<16hex>`), so valid tokens get
+  independent buckets on the same IP; invalid tokens and anonymous requests
+  fall back to the IP bucket (unique garbage tokens cannot create buckets).
+- Tests: +3 (196 passed, 1 skipped full suite). Docs:
+  `docs/RATE-LIMITING.md`.
+
 ## v3.31.0 — 2026-01-01 (Agent role definitions exposed via API/CLI)
 - `nirl_omega/agents.py`: `role_summary/list_roles/get_role` serialize the 10
   existing RoleSpec definitions (permissions, tool allowlist, budgets,

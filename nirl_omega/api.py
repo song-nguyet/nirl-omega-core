@@ -457,6 +457,18 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
         host = request.client.host if request.client else "unknown"
         is_health = path == f"{API_PREFIX}/health"
         if not is_health:
+            rate_key = host
+            auth_header = request.headers.get("authorization")
+            if auth_header and auth_header.startswith("Bearer "):
+                presented = auth_header[7:]
+                if token_table:
+                    presented_hash = hash_token(presented)
+                    if any(secrets.compare_digest(presented_hash, th)
+                           for th in token_table):
+                        rate_key = f"token:{presented_hash[:16]}"
+                elif configured_token and secrets.compare_digest(
+                        auth_header, f"Bearer {configured_token}"):
+                    rate_key = f"token:{hash_token(configured_token)[:16]}"
             declared = request.headers.get("content-length")
             if declared is not None:
                 try:
@@ -478,7 +490,7 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
                                         content={"error": "request body too large"})
                     return stamp_security_headers(resp, request_id)
             now = time.monotonic()
-            bucket = hits[host]
+            bucket = hits[rate_key]
             while bucket and bucket[0] <= now - window:
                 bucket.popleft()
             if len(bucket) >= limit:
