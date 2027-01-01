@@ -1,5 +1,19 @@
 # Changelog
 
+## v3.16.0 — 2026-01-01 (API hardening: security headers, request IDs, body limit)
+- API middleware now stamps security headers on every response
+  (`X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
+  `Cache-Control: no-store`, `X-Frame-Options: DENY`, unique `X-Request-ID`)
+  including 413/429 error responses.
+- Enforces `max_request_bytes` (default RESOURCE_LIMITS 1 MiB; override via
+  `create_app(max_request_bytes=...)`, invalid config fails closed): declared
+  Content-Length over limit -> 413 `request_too_large` audited with request_id;
+  malformed/negative Content-Length -> 400 audited.
+- Audit event detail now carries `request_id`; health remains un-audited but
+  still gets headers.
+- Tests: +4 (161 passed, 1 skipped full suite). Docs:
+  `docs/API-HARDENING.md`.
+
 ## v3.15.0 — 2026-12-31 (Federation ingestion cache with offline replay)
 - New `nirl_omega/ingestion.py`: `IngestionStore` caches fetched connector
   records with `record_sha256` + `entry_sha256` (hash-sealed envelope),

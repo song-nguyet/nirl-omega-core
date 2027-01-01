@@ -31,6 +31,7 @@ import json
 import os
 import secrets
 import time
+import uuid
 from collections import defaultdict, deque
 from pathlib import Path
 
@@ -293,7 +294,14 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
                fabric_db_path: str | None = None,
                ledger_path: str | None = None,
                audit_log_path: str | None = None,
-               token_roles: dict[str, str] | None = None) -> FastAPI:
+               token_roles: dict[str, str] | None = None,
+               max_request_bytes: int | None = None) -> FastAPI:
+    limit_bytes = (RESOURCE_LIMITS["max_request_bytes"]
+                   if max_request_bytes is None else max_request_bytes)
+    if isinstance(limit_bytes, bool) or not isinstance(limit_bytes, int):
+        raise TypeError("max_request_bytes must be an integer")
+    if limit_bytes <= 0:
+        raise ValueError("max_request_bytes must be > 0")
     configured_token = token if token is not None else os.environ.get("NIRL_API_TOKEN")
     token_table = _build_token_table(token_roles)
     auth_mode = ("token_roles" if token_table else
@@ -352,27 +360,60 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
     app.state.ledger_path = resolved_ledger
     app.state.fabric_db_path = fabric_db_path
 
-    # -- middleware: rate limiting + audit logging ---------------------------
+    # -- middleware: limits, headers, request-id, rate limit + audit log ------
+    def stamp_security_headers(response, request_id: str):
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-Request-ID"] = request_id
+        return response
+
     @app.middleware("http")
     async def guard(request: Request, call_next):
-        if request.url.path != f"{API_PREFIX}/health":
-            client = request.client.host if request.client else "unknown"
+        request_id = uuid.uuid4().hex[:16]
+        path = request.url.path
+        host = request.client.host if request.client else "unknown"
+        is_health = path == f"{API_PREFIX}/health"
+        if not is_health:
+            declared = request.headers.get("content-length")
+            if declared is not None:
+                try:
+                    size = int(declared)
+                except ValueError:
+                    size = None
+                if size is None or size < 0:
+                    audit.record(host, "invalid_content_length", path,
+                                 "rejected", detail={"request_id": request_id})
+                    resp = JSONResponse(status_code=400,
+                                        content={"error": "invalid content-length"})
+                    return stamp_security_headers(resp, request_id)
+                if size > limit_bytes:
+                    audit.record(host, "request_too_large", path, "rejected",
+                                 detail={"request_id": request_id,
+                                         "content_length": size,
+                                         "limit_bytes": limit_bytes})
+                    resp = JSONResponse(status_code=413,
+                                        content={"error": "request body too large"})
+                    return stamp_security_headers(resp, request_id)
             now = time.monotonic()
-            bucket = hits[client]
+            bucket = hits[host]
             while bucket and bucket[0] <= now - window:
                 bucket.popleft()
             if len(bucket) >= limit:
-                audit.record(client, "rate_limit", request.url.path, "rejected")
-                return JSONResponse(status_code=429,
+                audit.record(host, "rate_limit", path, "rejected",
+                             detail={"request_id": request_id})
+                resp = JSONResponse(status_code=429,
                                     content={"error": "rate limit exceeded"})
+                return stamp_security_headers(resp, request_id)
             bucket.append(now)
         response = await call_next(request)
-        if request.url.path != f"{API_PREFIX}/health":
-            audit.record(request.client.host if request.client else "unknown",
-                         f"{request.method} {request.url.path}", "",
+        if not is_health:
+            audit.record(host, f"{request.method} {path}", "",
                          "ok" if response.status_code < 400
-                         else f"http_{response.status_code}")
-        return response
+                         else f"http_{response.status_code}",
+                         detail={"request_id": request_id})
+        return stamp_security_headers(response, request_id)
 
     @app.exception_handler(Exception)
     async def unhandled(_request: Request, _exc: Exception):

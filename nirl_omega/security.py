@@ -271,6 +271,9 @@ SECURE_DEFAULTS = {
     "token_source": "env:NIRL_API_TOKEN",
     "tls": "NOT_RUN (deployment responsibility)",
     "error_detail": "generic (no stack traces / internals leaked)",
+    "security_headers": ["X-Content-Type-Options", "Referrer-Policy",
+                         "Cache-Control", "X-Frame-Options", "X-Request-ID"],
+    "max_request_bytes": 1_048_576,
 }
 
 RESOURCE_LIMITS = {
