@@ -1,5 +1,18 @@
 # Changelog
 
+## v3.28.0 — 2026-01-01 (Runtime JSON export/import with runtime_state + CLI)
+- DurableStore `export_json` now includes all `runtime_state` rows
+  (namespace, item_id, payload, version, updated_at) in the checksummed
+  export; `import_json` verifies checksum (accepts legacy nodes/edges/memory
+  checksums for old exports) and restores runtime_state entries via
+  save_state.
+- CLI: `runtime-export --db PATH --out FILE` (refuses overwrite; prints
+  checksum/counts) and `runtime-import --input FILE --db NEW_PATH` (refuses
+  existing destination; validates checksum before import and removes a
+  newly-created destination file on failure).
+- Tests: +2 (189 passed, 1 skipped full suite). Docs:
+  `docs/RUNTIME-BACKUP.md` updated.
+
 ## v3.27.0 — 2026-01-01 (Claim registry with evidence-gated transitions + API)
 - New `nirl_omega/claims.py`: `ClaimRegistry` with claim status vocabulary
   CONFIRMED/REJECTED/INCONCLUSIVE/NOT_RUN; new claims start NOT_RUN; status

@@ -18,6 +18,16 @@ inspected and backed up from the CLI.
 All commands print JSON to stdout, errors as JSON to stderr, exit code 1 on
 failure (missing files, corrupt backup, overwrite refusal).
 
+## JSON export/import (v3.28.0)
+- `nirl-omega runtime-export --db PATH --out FILE` — writes a JSON payload
+  with nodes, edges, memory, and ALL runtime_state rows (workflows, world
+  models, kalman, observatory, ingestion, review_case, claim, campaign)
+  plus a SHA-256 checksum covering all four lists. Refuses to overwrite.
+- `nirl-omega runtime-import --input FILE --db NEW_PATH` — refuses existing
+  destination; verifies checksum (legacy nodes/edges/memory-only checksums
+  accepted) and imports nodes/edges/memory + runtime_state; on failure removes
+  a newly-created destination file.
+
 ## Honest scope
 Single-node SQLite backup via the SQLite backup API; no off-host replication
 or automated scheduling (NOT_RUN). Audit logs and evidence ledgers are

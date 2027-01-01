@@ -75,6 +75,14 @@ def main(argv=None) -> int:
     rr = sub.add_parser("runtime-restore", help="restore a runtime db backup to a new path")
     rr.add_argument("--backup", required=True)
     rr.add_argument("--db", required=True)
+    rexp = sub.add_parser("runtime-export",
+                          help="export runtime db as checksummed JSON")
+    rexp.add_argument("--db", required=True)
+    rexp.add_argument("--out", required=True)
+    rimp = sub.add_parser("runtime-import",
+                          help="import checksummed JSON export into a new runtime db")
+    rimp.add_argument("--input", required=True)
+    rimp.add_argument("--db", required=True)
     kg = sub.add_parser("keygen", help="generate a 0600 Ed25519 evidence seed file")
     kg.add_argument("--out", required=True)
     ki = sub.add_parser("key-info", help="show public key/fingerprint of a seed file")
@@ -298,6 +306,61 @@ def main(argv=None) -> int:
             return 1
         print(json.dumps({"db": str(dest), "integrity": check,
                           "schema_version": check.get("schema_version")},
+                         indent=1))
+    elif args.cmd == "runtime-export":
+        import sqlite3
+
+        from .durable import DurableStore
+        try:
+            if not Path(args.db).is_file():
+                raise ValueError(f"runtime db not found: {args.db}")
+            out_path = Path(args.out)
+            if out_path.exists():
+                raise ValueError("output exists; refusing overwrite")
+            dstore = DurableStore(args.db)
+            try:
+                payload = dstore.export_json()
+            finally:
+                dstore.close()
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_text(json.dumps(payload, indent=1, ensure_ascii=False))
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            print(json.dumps({"status": "FAILED", "error": str(exc)}),
+                  file=sys.stderr)
+            return 1
+        print(json.dumps({
+            "status": "EXPORTED", "out": str(out_path),
+            "checksum": payload["checksum"],
+            "nodes": len(payload["nodes"]), "edges": len(payload["edges"]),
+            "memory": len(payload["memory"]),
+            "runtime_state": len(payload.get("runtime_state", [])),
+        }, indent=1))
+    elif args.cmd == "runtime-import":
+        import sqlite3
+
+        from .durable import DurableStore
+        created = False
+        try:
+            inp = Path(args.input)
+            if not inp.is_file():
+                raise ValueError(f"export file not found: {inp}")
+            dest = Path(args.db)
+            if dest.exists():
+                raise ValueError("destination exists; refusing overwrite")
+            payload = json.loads(inp.read_text(encoding="utf-8"))
+            created = True
+            dstore = DurableStore(dest)
+            try:
+                counts = dstore.import_json(payload)
+            finally:
+                dstore.close()
+        except (OSError, ValueError, TypeError, sqlite3.Error) as exc:
+            if created and dest.exists():
+                dest.unlink()
+            print(json.dumps({"status": "FAILED", "error": str(exc)}),
+                  file=sys.stderr)
+            return 1
+        print(json.dumps({"status": "IMPORTED", "db": str(dest), **counts},
                          indent=1))
     elif args.cmd == "keygen":
         from .ledger import (

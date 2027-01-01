@@ -295,20 +295,42 @@ class DurableStore:
         return store
 
     # --------------------------------------------------------- export/import
+    def all_runtime_state(self) -> list[dict]:
+        rows = self.conn.execute(
+            "SELECT namespace,item_id,payload,version,updated_at "
+            "FROM runtime_state ORDER BY namespace, item_id")
+        return [{"namespace": r[0], "item_id": r[1],
+                 "payload": json.loads(r[2]), "version": r[3],
+                 "updated_at": r[4]} for r in rows]
+
     def export_json(self) -> dict:
         payload = {"schema_version": SCHEMA_VERSION, "exported_at": _now(),
                    "nodes": self.all_nodes(), "edges": self.all_edges(),
-                   "memory": self.all_memory()}
+                   "memory": self.all_memory(),
+                   "runtime_state": self.all_runtime_state()}
         payload["checksum"] = hashlib.sha256(json.dumps(
-            {k: payload[k] for k in ("nodes", "edges", "memory")},
+            {k: payload[k] for k in ("nodes", "edges", "memory",
+                                     "runtime_state")},
             sort_keys=True, ensure_ascii=False).encode()).hexdigest()
         return payload
 
     def import_json(self, payload: dict) -> dict:
+        if not isinstance(payload, dict):
+            raise TypeError("export payload must be an object")
+        for k in ("nodes", "edges", "memory"):
+            if not isinstance(payload.get(k), list):
+                raise TypeError(f"export payload missing list {k!r}")
+        rt = payload.get("runtime_state", [])
+        if not isinstance(rt, list):
+            raise TypeError("export payload runtime_state must be a list")
+        base = {"nodes": payload["nodes"], "edges": payload["edges"],
+                "memory": payload["memory"], "runtime_state": rt}
         expect = hashlib.sha256(json.dumps(
+            base, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+        legacy = hashlib.sha256(json.dumps(
             {k: payload[k] for k in ("nodes", "edges", "memory")},
             sort_keys=True, ensure_ascii=False).encode()).hexdigest()
-        if payload.get("checksum") != expect:
+        if payload.get("checksum") not in (expect, legacy):
             raise ValueError("export checksum mismatch; refusing import")
         for n in payload["nodes"]:
             self.upsert_node(n["node_id"], n["kind"], n["text"], n["provenance"],
@@ -318,5 +340,12 @@ class DurableStore:
         for m in payload["memory"]:
             self.upsert_memory(m["record_id"], m["category"], m["text"],
                                m["attribution"])
+        for row in rt:
+            if (not isinstance(row, dict) or not row.get("namespace")
+                    or not row.get("item_id")
+                    or not isinstance(row.get("payload"), dict)):
+                raise ValueError("invalid runtime_state export row")
+            self.save_state(row["namespace"], row["item_id"], row["payload"])
         return {"nodes": len(payload["nodes"]), "edges": len(payload["edges"]),
-                "memory": len(payload["memory"])}
+                "memory": len(payload["memory"]),
+                "runtime_state": len(rt)}
