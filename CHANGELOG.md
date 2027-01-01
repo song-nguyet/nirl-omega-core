@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.19.0 — 2026-01-01 (RTS Kalman smoother)
+- `nirl_omega/infinity/kalman.py::smooth_trajectory(mean, covariance, steps)`
+  implements the Rauch-Tung-Striebel linear-Gaussian smoother: forward
+  filter (predict F/Q, observe H/z/R, Joseph form) then backward RTS pass
+  producing smoothed means/covariances/uncertainties for all t=0..T, with
+  filtered trajectory alongside. Validates all shapes/symmetry/PD/PSD.
+- API: `POST /api/v1/infinity/kalman/smooth` (researcher role; stateless;
+  max 500 steps).
+- Tests: +4 (172 passed, 1 skipped full suite). Docs:
+  `docs/KALMAN-FILTER.md` extended.
+
 ## v3.18.0 — 2026-01-01 (Anchored ledger verification: CLI, API, sink helper)
 - `Ledger.verify_against_sink(sink, expected_public_key)` fetches latest
   checkpoint and combines strict ledger verification (edited records/bad

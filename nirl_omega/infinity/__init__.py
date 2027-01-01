@@ -2,7 +2,7 @@
 12 scales, 10 foundation systems. Implemented/tested/verified/proposed
 are kept separate; no AGI/ASI/discovery claims."""
 from .engines import ENGINE_META, ENGINES
-from .kalman import KalmanFilter
+from .kalman import KalmanFilter, smooth_trajectory
 from .observatory import CivilizationObservatory
 from .protocols import PROTOCOLS, get_protocol, verify_protocols
 from .registries import (
@@ -57,6 +57,7 @@ __all__ = [
                          "get_protocol",
                          "governance_gate",
                          "ontology_map",
+                         "smooth_trajectory",
                          "validate_evidence_constitution",
                          "validate_registries",
                          "verify_protocols",

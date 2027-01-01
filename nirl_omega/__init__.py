@@ -19,4 +19,4 @@ __all__ = [
                       "validate_evidence_metadata",
                       "validate_institutes",
 ]
-__version__ = "3.18.0"
+__version__ = "3.19.0"

@@ -21,7 +21,18 @@ appended to a SHA-256 hash chain checked by `verify_history()`.
   validity + scope note; copies isolated from caller mutation.
 - `to_state()` / `from_state()` — durable serialization with hash-chain check.
 
+## RTS smoother (v3.19.0)
+`smooth_trajectory(mean, covariance, steps)`:
+- `steps`: list of `{F, Q, H, z, R}` (all matrices validated: F/H shapes,
+  Q symmetric PSD, R symmetric PD, covariance PD).
+- Forward filter yields filtered trajectory t=0..T; backward RTS pass yields
+  smoothed trajectory using all observations; returns `{n_steps, filtered,
+  smoothed, note}` with mean/covariance/uncertainty per point.
+- Scope: linear-Gaussian assumptions; state estimate, NOT a predictive world
+  simulator.
+
 ## API
+- `POST /api/v1/infinity/kalman/smooth` (researcher; stateless, max 500 steps)
 - `POST /api/v1/infinity/kalman` (researcher) create
 - `GET /api/v1/infinity/kalman/{id}` (auth read)
 - `POST /api/v1/infinity/kalman/{id}/predict` (researcher)

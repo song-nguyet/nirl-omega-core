@@ -180,3 +180,94 @@ class KalmanFilter:
         if not obj.verify_history():
             raise ValueError("stored kalman history hash chain invalid")
         return obj
+
+def smooth_trajectory(mean, covariance, steps) -> dict:
+    """Rauch-Tung-Striebel linear-Gaussian smoother over a step sequence.
+
+    Each step: predict x_t = F x_{t-1} + w (Q), observe z_t = H x_t + v (R),
+    filter forward then smooth backward from all observations. Scope: linear
+    dynamics + Gaussian noise, full covariance; state estimator, NOT a
+    general predictive world simulator. Missing/invalid data raises ValueError.
+    """
+    if not isinstance(steps, list) or not steps:
+        raise ValueError("steps must be a non-empty list")
+    m0_list = list(mean) if isinstance(mean, (list, tuple, np.ndarray)) else []
+    if not m0_list:
+        raise ValueError("mean must be a non-empty vector")
+    n = len(m0_list)
+    m = KalmanFilter._vector(mean, n, "mean")
+    P = KalmanFilter._matrix(covariance, n, n, "covariance",
+                             positive_definite=True)
+    T = len(steps)
+    filtered_m = [m.copy()]
+    filtered_P = [P.copy()]
+    pred_m = [np.zeros(n) for _ in range(T + 1)]
+    pred_P = [np.zeros((n, n)) for _ in range(T + 1)]
+    Fs = [np.eye(n) for _ in range(T + 1)]
+    I = np.eye(n)
+    for t, step in enumerate(steps, start=1):
+        if not isinstance(step, dict):
+            raise TypeError(f"step {t} must be an object")
+        for key in ("F", "Q", "H", "z", "R"):
+            if key not in step:
+                raise ValueError(f"step {t} missing {key}")
+        F = KalmanFilter._matrix(step["F"], n, n, f"step {t} F",
+                                 symmetric=False)
+        Q = KalmanFilter._matrix(step["Q"], n, n, f"step {t} Q")
+        Hm = np.asarray(step["H"], dtype=float)
+        if Hm.ndim != 2 or Hm.shape[1] != n or Hm.shape[0] < 1:
+            raise ValueError(f"step {t} H must be m x {n} with m >= 1")
+        if not np.all(np.isfinite(Hm)):
+            raise ValueError(f"step {t} H must be finite")
+        mm = Hm.shape[0]
+        zm = KalmanFilter._vector(step["z"], mm, f"step {t} z")
+        Rm = KalmanFilter._matrix(step["R"], mm, mm, f"step {t} R",
+                                  positive_definite=True)
+        m_pred = F @ filtered_m[-1]
+        P_pred = F @ filtered_P[-1] @ F.T + Q
+        P_pred = (P_pred + P_pred.T) / 2.0
+        pred_m[t] = m_pred
+        pred_P[t] = P_pred
+        Fs[t] = F
+        S = Hm @ P_pred @ Hm.T + Rm
+        try:
+            K = P_pred @ Hm.T @ np.linalg.inv(S)
+        except np.linalg.LinAlgError as exc:
+            raise ValueError(f"step {t}: innovation covariance not invertible") from exc
+        innovation = zm - Hm @ m_pred
+        m_filt = m_pred + K @ innovation
+        IKH = I - K @ Hm
+        P_filt = IKH @ P_pred @ IKH.T + K @ Rm @ K.T
+        P_filt = (P_filt + P_filt.T) / 2.0
+        if float(np.linalg.eigvalsh(P_filt).min()) < -1e-9:
+            raise ValueError(f"step {t}: posterior covariance became non-PSD")
+        filtered_m.append(m_filt)
+        filtered_P.append(P_filt)
+
+    smoothed_m = [np.zeros(n) for _ in range(T + 1)]
+    smoothed_P = [np.zeros((n, n)) for _ in range(T + 1)]
+    smoothed_m[T] = filtered_m[T]
+    smoothed_P[T] = filtered_P[T]
+    for t in range(T - 1, -1, -1):
+        F_next = Fs[t + 1]
+        C = filtered_P[t] @ F_next.T @ np.linalg.pinv(pred_P[t + 1])
+        smoothed_m[t] = filtered_m[t] + C @ (smoothed_m[t + 1] - pred_m[t + 1])
+        P_s = (filtered_P[t]
+               + C @ (smoothed_P[t + 1] - pred_P[t + 1]) @ C.T)
+        smoothed_P[t] = (P_s + P_s.T) / 2.0
+
+    def point(t, m_vec, P_mat):
+        diag = np.clip(np.diag(P_mat), 0.0, None)
+        return {"t": t, "mean": [float(v) for v in m_vec],
+                "covariance": P_mat.tolist(),
+                "uncertainty": [float(math.sqrt(v)) for v in diag]}
+
+    return {
+        "n_steps": T,
+        "filtered": [point(t, filtered_m[t], filtered_P[t])
+                     for t in range(T + 1)],
+        "smoothed": [point(t, smoothed_m[t], smoothed_P[t])
+                     for t in range(T + 1)],
+        "note": ("RTS linear-Gaussian smoother; linear/Gaussian assumptions; "
+                 "descriptive state estimate, not a predictive world simulator"),
+    }

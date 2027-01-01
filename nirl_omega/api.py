@@ -60,6 +60,7 @@ from .infinity import (
     WorldModel,
     get_protocol,
     governance_gate,
+    smooth_trajectory,
     validate_registries,
     verify_protocols,
 )
@@ -239,6 +240,20 @@ class KalmanObserveIn(BaseModel):
     z: list[float]
     R: list[list[float]]
     provenance: str = Field(min_length=1, max_length=1000)
+
+
+class KalmanSmoothStep(BaseModel):
+    F: list[list[float]]
+    Q: list[list[float]]
+    H: list[list[float]]
+    z: list[float]
+    R: list[list[float]]
+
+
+class KalmanSmoothIn(BaseModel):
+    mean: list[float]
+    covariance: list[list[float]]
+    steps: list[KalmanSmoothStep] = Field(min_length=1, max_length=500)
 
 
 def _json_safe(value):
@@ -812,6 +827,16 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
             raise HTTPException(status_code=422, detail=str(exc))
         persist_state("kalman", kf.model_id, kf.to_state())
         return snap
+
+    @app.post(f"{API_PREFIX}/infinity/kalman/smooth", dependencies=auth)
+    def smooth_kalman(body: KalmanSmoothIn,
+                      role: str = Depends(require_role("create_experiment"))):
+        try:
+            return smooth_trajectory(
+                body.mean, body.covariance,
+                [s.model_dump() for s in body.steps])
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
 
     @app.post(f"{API_PREFIX}/infinity/kalman/{{model_id}}/observe",
               dependencies=auth)
