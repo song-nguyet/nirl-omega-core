@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.40.0 — 2026-01-01 (nirl-omega selftest CLI)
+- New `nirl_omega/selftest.py::run_selftest(ledger_path, db_path,
+  audit_log_path)`: quick deterministic checks for institutes (31),
+  registries (15/60/12/10, 17 tested/43 proposed), protocols (60 hash-sealed),
+  experiments (13), engines (30 + falsification), deterministic lab rerun hash
+  equality; optional ledger strict verify / runtime SQLite integrity / audit
+  chain verify (absent -> NOT_RUN; tampered -> FAIL).
+- CLI `nirl-omega selftest [--ledger PATH] [--db PATH] [--audit-log PATH]`
+  prints JSON, exit 1 if any check FAIL.
+- Tests: +2 (210 passed, 1 skipped full suite). Docs:
+  `docs/SELFTEST.md`.
+
 ## v3.39.0 — 2026-01-01 (Audit checkpoint verification API)
 - API `POST /api/v1/audit/verify-checkpoint` (role `view_audit`, reviewer/
   admin) body `{checkpoint, public_key_hex?}` verifies the live audit chain

@@ -118,6 +118,10 @@ def main(argv=None) -> int:
     acp.add_argument("--log", required=True)
     acp.add_argument("--seed-file", required=True)
     acp.add_argument("--out", required=True)
+    st = sub.add_parser("selftest", help="run quick deterministic self-checks")
+    st.add_argument("--ledger", default="evidence/ledger/ledger.jsonl")
+    st.add_argument("--db", default=None)
+    st.add_argument("--audit-log", default=None)
     rca = sub.add_parser("review-case-add", help="create a review case")
     rca.add_argument("--db", required=True)
     rca.add_argument("--claim-id", required=True)
@@ -597,6 +601,12 @@ def main(argv=None) -> int:
             return 1
         checkpoint_data["out"] = str(out_path)
         print(json.dumps(checkpoint_data, indent=1))
+    elif args.cmd == "selftest":
+        from .selftest import run_selftest
+        out = run_selftest(ledger_path=args.ledger, db_path=args.db,
+                           audit_log_path=args.audit_log)
+        print(json.dumps(out, indent=1, default=str))
+        return 0 if out["status"] == "PASS" else 1
     elif args.cmd in ("review-case-add", "review-cases-list",
                       "review-case-show", "review-case-evidence",
                       "review-case-approve"):
