@@ -81,6 +81,7 @@ from .security import (
     check_permission,
     hash_token,
 )
+from .selftest import run_selftest
 
 API_PREFIX = "/api/v1"
 
@@ -1301,6 +1302,12 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
             return Ledger(resolved_ledger).verify()
         except Exception as exc:
             raise HTTPException(status_code=422, detail="ledger verification failed") from exc
+
+    @app.get(f"{API_PREFIX}/system/selftest", dependencies=auth)
+    def system_selftest():
+        return run_selftest(ledger_path=resolved_ledger,
+                            db_path=app.state.fabric_db_path,
+                            audit_log_path=resolved_audit_path)
 
     @app.get(f"{API_PREFIX}/system/status", dependencies=auth)
     def system_status():

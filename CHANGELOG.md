@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.41.0 — 2026-01-01 (Selftest API endpoint)
+- API `GET /api/v1/system/selftest` (bearer auth) runs `run_selftest` against
+  the configured ledger path, optional runtime db and audit log path;
+  returns {status, failed, checks} with HTTP 200 (status FAIL included, no
+  exception leak); optional artifacts absent -> NOT_RUN.
+- Tests: +1 (211 passed, 1 skipped full suite). Docs:
+  `docs/SELFTEST.md` updated.
+
 ## v3.40.0 — 2026-01-01 (nirl-omega selftest CLI)
 - New `nirl_omega/selftest.py::run_selftest(ledger_path, db_path,
   audit_log_path)`: quick deterministic checks for institutes (31),
