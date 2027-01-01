@@ -1,4 +1,4 @@
-# End-to-End Research Pipeline (v3.8.0, extended v3.22.0)
+# End-to-End Research Pipeline (v3.8.0, extended v3.22.0 / v3.30.0)
 
 `nirl_omega/pipeline.py::run_research_pipeline(...)` connects the pieces in
 one honest, deterministic flow.
@@ -25,7 +25,11 @@ one honest, deterministic flow.
    evidence present, missing_for_e1 []) — an independent reviewer must
    approve; the pipeline never self-approves. Persisted in the
    `review_case` namespace when db_path is set.
-8. Always build the audit report; optional `report_path` writes Markdown.
+8. Register a claim in ClaimRegistry (`CLAIM-<project_id>`) with provenance
+   linking project, ledger record and E1 simulation; status stays NOT_RUN
+   with empty history (reviewer must set status; never self-certified).
+   Persisted in the `claim` namespace when db_path is set.
+9. Always build the audit report; optional `report_path` writes Markdown.
 
 ## Returned summary
 `project_id`, `title`, `proposer`, `steps_completed` (16), `step_index`,
@@ -34,7 +38,8 @@ one honest, deterministic flow.
 status, result_sha256, record_hash), `ledger` (path, records, valid,
 head_hash), `fabric` (nodes, edges), `memory` (record_id, category,
 promoted=False), `review_case` (case_id, current_level None, evidence_kinds,
-missing_for_e1, approved False), `bundle` (or None), `report` counts,
+missing_for_e1, approved False), `claim` {claim_id, status NOT_RUN,
+history_len 0, provenance, note}, `bundle` (or None), `report` counts,
 `report_markdown`.
 
 ## CLI

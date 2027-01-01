@@ -57,6 +57,10 @@ def test_pipeline_end_to_end_with_bundle_and_report(tmp_path):
     assert review["missing_for_e1"] == []
     assert {"claim_statement", "falsification_condition",
             "simulation_record", "baseline_record"} <= set(review["evidence_kinds"])
+    claim = summary["claim"]
+    assert claim["claim_id"].startswith("CLAIM-")
+    assert claim["status"] == "NOT_RUN"
+    assert claim["history_len"] == 0
 
     # ledger persists and verifies with the pinned key
     led = Ledger(ledger_path)
@@ -95,6 +99,11 @@ def test_pipeline_end_to_end_with_bundle_and_report(tmp_path):
     assert {"claim_statement", "falsification_condition",
             "simulation_record", "baseline_record"} <= {
         e["kind"] for e in case["evidence"]}
+    r = c.get(f"/api/v1/claims/{claim['claim_id']}", headers=AUTH)
+    assert r.status_code == 200
+    got_claim = r.json()
+    assert got_claim["status"] == "NOT_RUN" and got_claim["history"] == []
+    assert got_claim["provenance"].startswith("pipeline:")
 
 
 def test_pipeline_without_optional_outputs(tmp_path):

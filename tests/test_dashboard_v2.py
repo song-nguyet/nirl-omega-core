@@ -58,6 +58,9 @@ def _populate(tmp_path):
                 "provenance": "p"}]})
     c.post("/api/v1/review-cases", headers=RESEARCHER, json={
         "claim_id": "dash-claim", "title": "Dash claim", "author": "alice"})
+    c.post("/api/v1/claims", headers=RESEARCHER, json={
+        "claim_id": "dash-claim-1", "statement": "Dash claim statement",
+        "provenance": "paper:test"})
     run_campaign(spec=[{"name": "photonic_interference", "seeds": [0]}],
                  ledger_path=lp, signing_seed=seed, db_path=db,
                  campaign_name="dash-campaign")
@@ -79,6 +82,7 @@ def test_dashboard_v2_includes_report_sections(tmp_path):
     assert info["fabric_nodes"] == 1 and info["workflows"] == 1
     assert info["world_models"] == 1 and info["review_cases"] == 1
     assert info["ingestion_entries"] == 1 and info["campaigns"] == 1
+    assert info["claims"] == 1
     page = (root / "frontend" / "dashboard" / "index.html").read_text()
     assert "Engines: 30" in page
     assert "Protocols valid: True" in page
@@ -87,6 +91,7 @@ def test_dashboard_v2_includes_report_sections(tmp_path):
     assert "Ingestion entries: 1" in page
     assert "Review cases: 1" in page
     assert "Campaigns: 1" in page
+    assert "Claims: 1" in page
     assert "Limitations" in page
     assert "E4 independent reproduction" in page
 

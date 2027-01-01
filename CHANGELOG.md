@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.30.0 — 2026-01-01 (Pipeline registers NOT_RUN claim + dashboard claims)
+- Pipeline v3 registers a claim in ClaimRegistry for the recorded E1
+  evidence (`CLAIM-<project_id>`, provenance links project + ledger record +
+  E1 simulation), status always NOT_RUN with empty history (reviewer must
+  set status; no self-certification). Summary adds `claim`
+  {claim_id,status,history_len,provenance,note}; persisted in `claim`
+  namespace when db_path set and visible via GET /api/v1/claims/{id}.
+- Dashboard v2 runtime line/info adds Claims count from report.
+- Tests: updated pipeline + dashboard v2 assertions (191 passed, 1 skipped).
+  Docs: RESEARCH-PIPELINE / DASHBOARD-V2 updated.
+
 ## v3.29.0 — 2026-01-01 (API pagination: limit/offset with max_page_size)
 - Database `_list` + list_* support offset; API list endpoints accept
   `limit` (default 100, capped at RESOURCE_LIMITS max_page_size=200) and

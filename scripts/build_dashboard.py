@@ -44,7 +44,8 @@ def build_dashboard(root: str | Path = ".", db_path=None, audit_log_path=None,
             f"{obs.get('indicators', 0)} | Ingestion entries: "
             f"{ing.get('entries', 0)} | Review cases: "
             f"{rt.get('review_cases', 0)} | Campaigns: "
-            f"{rt.get('campaigns', 0)}</p>")
+            f"{rt.get('campaigns', 0)} | Claims: "
+            f"{rt.get('claims', 0)}</p>")
     else:
         runtime_html = "<p>Runtime state not provided.</p>"
     lim = "".join(f"<li>{html.escape(x)}</li>"
@@ -88,6 +89,7 @@ are served by the API (/api/v1/*); this static page shows report data.</p>"""
             "review_cases": rt.get("review_cases", 0),
             "ingestion_entries": rt.get("ingestion", {}).get("entries", 0),
             "campaigns": rt.get("campaigns", 0),
+            "claims": rt.get("claims", 0),
         })
     return info
 

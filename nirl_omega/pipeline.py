@@ -11,6 +11,7 @@ not independent E3/E4 replication.
 from __future__ import annotations
 
 from .bundle import export_bundle, verify_bundle, write_bundle
+from .claims import ClaimRegistry
 from .infinity import (
     WORKFLOW_STEPS,
     KnowledgeFabric,
@@ -102,9 +103,26 @@ def run_research_pipeline(
         str(lab_result.get("baseline") or "stated in the lab result"),
         submitted_by=proposer)
 
+    claims_registry = ClaimRegistry()
+    if db_path is not None and fabric.store is not None:
+        claim_rows = fabric.store.all_state("claim")
+        if claim_rows:
+            try:
+                claims_registry = ClaimRegistry.from_state(
+                    claim_rows[-1]["payload"])
+            except (KeyError, TypeError, ValueError):
+                claims_registry = ClaimRegistry()
+    claim = claims_registry.register(
+        f"CLAIM-{project.project_id}",
+        f"Hypothesis from {experiment} for: {title}",
+        source_repo="nirl-omega-core", commit_sha="",
+        provenance=(f"pipeline:{project.project_id}; "
+                    f"ledger:{record['record_hash']}; E1 simulation"),
+        proposer=proposer)
     if db_path is not None and fabric.store is not None:
         fabric.store.save_state("workflow", project.project_id, project.to_dict())
         fabric.store.save_state("review_case", case.case_id, case.to_dict())
+        fabric.store.save_state("claim", "main", claims_registry.to_state())
 
     verify = ledger.verify(expected_public_key=public_key)
     summary: dict = {
@@ -137,6 +155,12 @@ def run_research_pipeline(
             "approved": False,
             "note": ("evidence attached by the pipeline as proposer; an "
                      "independent reviewer must approve; no self-approval"),
+        },
+        "claim": {
+            "claim_id": claim["claim_id"], "status": claim["status"],
+            "history_len": len(claim["history"]),
+            "provenance": claim["provenance"],
+            "note": "claim registered NOT_RUN; reviewer must set status",
         },
         "bundle": None,
         "report": None,
