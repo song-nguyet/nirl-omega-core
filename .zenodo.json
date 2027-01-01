@@ -1,0 +1,25 @@
+{
+  "title": "NIRL Omega Core: Universal Research Infrastructure",
+  "version": "3.1.0",
+  "description": "Evidence-first universal research infrastructure: registry, data federation, knowledge graph, hypothesis engine, signed evidence ledger, governance. G0 baseline; independent E4 reproduction not yet achieved.",
+  "license": "MIT",
+  "upload_type": "software",
+  "creators": [
+    {
+      "name": "Song Nguy\u1ec7t"
+    }
+  ],
+  "keywords": [
+    "neuralese",
+    "research-infrastructure",
+    "evidence-ledger",
+    "reproducibility"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/song-nguyet/nirl-omega-core",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}

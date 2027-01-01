@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "NIRL Omega Core: Universal Research Infrastructure"
+version: 3.1.0
+license: MIT
+authors:
+  - family-names: "Nguyệt"
+    given-names: "Song"
+repository-code: "https://github.com/song-nguyet/nirl-omega-core"
+abstract: "Evidence-first universal research infrastructure: registry, data federation, knowledge graph, hypothesis engine, signed evidence ledger, governance. G0 baseline; independent E4 reproduction not yet achieved."
+keywords:
+  - neuralese
+  - research-infrastructure
+  - evidence-ledger
+  - reproducibility
