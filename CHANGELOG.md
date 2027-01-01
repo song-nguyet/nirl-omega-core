@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.27.0 — 2026-01-01 (Claim registry with evidence-gated transitions + API)
+- New `nirl_omega/claims.py`: `ClaimRegistry` with claim status vocabulary
+  CONFIRMED/REJECTED/INCONCLUSIVE/NOT_RUN; new claims start NOT_RUN; status
+  changes require >=1 evidence reference, independent reviewer (proposer
+  cannot self-review), and COI declaration; full history append-only.
+- API: `POST/GET /api/v1/claims`, `GET /api/v1/claims/{id}`,
+  `POST /api/v1/claims/{id}/status` (reviewer only); durable via
+  runtime_state namespace `claim`; report runtime adds claims count +
+  Markdown `Claims: N`.
+- Tests: +2 (187 passed, 1 skipped full suite). Docs:
+  `docs/CLAIM-REGISTRY.md`.
+
 ## v3.26.0 — 2026-01-01 (Runtime SQLite info/backup/restore CLI)
 - CLI: `runtime-info --db PATH` (integrity, schema_version, nodes/edges/
   memory counts, runtime_state namespace counts), `runtime-backup --db PATH

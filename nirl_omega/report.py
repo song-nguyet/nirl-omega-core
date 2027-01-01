@@ -75,6 +75,15 @@ def _ledger_section(ledger_path) -> dict:
     }
 
 
+def _claims_count(store) -> int:
+    rows = store.all_state("claim")
+    if not rows:
+        return 0
+    payload = rows[-1].get("payload", {})
+    claims = payload.get("claims", {}) if isinstance(payload, dict) else {}
+    return len(claims) if isinstance(claims, dict) else 0
+
+
 def _runtime_section(db_path) -> dict:
     if not db_path or not Path(db_path).is_file():
         return {"present": False,
@@ -140,7 +149,8 @@ def _runtime_section(db_path) -> dict:
                 "review_cases": len(review_rows),
                 "review_cases_valid": review_valid,
                 "review_levels": dict(levels),
-                "campaigns": len(store.all_state("campaign"))}
+                "campaigns": len(store.all_state("campaign")),
+                "claims": _claims_count(store)}
     finally:
         store.close()
 
@@ -275,6 +285,7 @@ def render_markdown(report: dict) -> str:
         lines.append(f"Review cases: {rt.get('review_cases', 0)} "
                      f"(valid: {rt.get('review_cases_valid', 0)})")
         lines.append(f"Campaigns: {rt.get('campaigns', 0)}")
+        lines.append(f"Claims: {rt.get('claims', 0)}")
     else:
         lines.append("Runtime state not provided (in-memory or persisted DB not supplied).")
     lines.append("")

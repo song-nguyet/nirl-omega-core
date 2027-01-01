@@ -43,6 +43,7 @@ from . import __version__
 from .benchmarks import _BENCHMARKS, run_benchmarks
 from .bundle import verify_bundle
 from .campaign import get_campaign, list_campaigns
+from .claims import ClaimRegistry
 from .database import Database, storage_adapters
 from .infinity import (
     ENGINE_META,
@@ -196,6 +197,22 @@ class ObservationIn(BaseModel):
     year: int = Field(ge=1, le=9999)
     value: float
     source: str = Field(min_length=1, max_length=1000)
+
+
+class ClaimIn(BaseModel):
+    claim_id: str = Field(min_length=1, max_length=128)
+    statement: str = Field(min_length=1, max_length=2000)
+    source_repo: str = Field(default="", max_length=200)
+    commit_sha: str = Field(default="", max_length=128)
+    provenance: str = Field(min_length=1, max_length=1000)
+    proposer: str = Field(default="", max_length=200)
+
+
+class ClaimStatusIn(BaseModel):
+    status: str = Field(pattern=r"^(CONFIRMED|REJECTED|INCONCLUSIVE|NOT_RUN)$")
+    evidence_refs: list[str] = Field(min_length=1, max_length=100)
+    reviewer: str = Field(min_length=1, max_length=200)
+    coi_declaration: str = Field(min_length=1, max_length=1000)
 
 
 class ReviewCaseIn(BaseModel):
@@ -367,6 +384,7 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
     world_models: dict[str, WorldModel] = {}
     kalman_filters: dict[str, KalmanFilter] = {}
     review_manager = ReviewManager()
+    claims_registry = ClaimRegistry()
     observatory = CivilizationObservatory()
     ingest_store = (IngestionStore(db_path=fabric_db_path) if fabric_db_path
                     else IngestionStore())
@@ -386,6 +404,9 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
         for row in state_store.all_state("review_case"):
             case = ReviewCase.from_dict(row["payload"])
             review_manager.cases[case.case_id] = case
+        claim_rows = state_store.all_state("claim")
+        if claim_rows:
+            claims_registry = ClaimRegistry.from_state(claim_rows[-1]["payload"])
 
     def persist_state(namespace: str, item_id: str, payload: dict) -> None:
         if state_store is not None:
@@ -404,6 +425,7 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
     app.state.world_models = world_models
     app.state.kalman_filters = kalman_filters
     app.state.review_manager = review_manager
+    app.state.claims_registry = claims_registry
     app.state.observatory = observatory
     app.state.ingestion = ingest_store
     app.state.ledger_path = resolved_ledger
@@ -981,6 +1003,46 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
             raise HTTPException(status_code=422,
                                 detail="public_key_hex is not valid hex") from exc
         return verify_bundle(body.records, expected_public_key=pk)
+
+    @app.post(f"{API_PREFIX}/claims", status_code=201, dependencies=auth)
+    def create_claim(body: ClaimIn,
+                     role: str = Depends(require_role("create_hypothesis"))):
+        try:
+            claim = claims_registry.register(
+                body.claim_id, body.statement, source_repo=body.source_repo,
+                commit_sha=body.commit_sha, provenance=body.provenance,
+                proposer=body.proposer)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        persist_state("claim", "main", claims_registry.to_state())
+        return claim
+
+    @app.get(f"{API_PREFIX}/claims", dependencies=auth)
+    def list_claims():
+        return {"count": len(claims_registry.claims),
+                "claims": claims_registry.list_claims(),
+                "summary": claims_registry.summary()}
+
+    @app.get(f"{API_PREFIX}/claims/{{claim_id}}", dependencies=auth)
+    def get_claim(claim_id: str):
+        try:
+            return claims_registry.get(claim_id)
+        except KeyError:
+            raise HTTPException(status_code=404, detail="claim not found")
+
+    @app.post(f"{API_PREFIX}/claims/{{claim_id}}/status", dependencies=auth)
+    def set_claim_status(claim_id: str, body: ClaimStatusIn,
+                         role: str = Depends(require_role("review"))):
+        try:
+            claim = claims_registry.set_status(
+                claim_id, body.status, body.evidence_refs, body.reviewer,
+                coi_declaration=body.coi_declaration)
+        except KeyError:
+            raise HTTPException(status_code=404, detail="claim not found")
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        persist_state("claim", "main", claims_registry.to_state())
+        return claim
 
     @app.get(f"{API_PREFIX}/campaigns", dependencies=auth)
     def list_campaigns_endpoint():

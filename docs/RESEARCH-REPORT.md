@@ -22,7 +22,7 @@ reruns, durable runtime state and explicit limitations.
   memory record count, workflow count + valid hash-chain count, world model
   count + valid hash-chain count, observatory summary, ingestion entry count
   + verification, review-case count/valid count/level distribution,
-  campaign count. Otherwise
+  campaign count, claim registry count. Otherwise
   `{"present": false, ...}` (no fabricated state).
 - `limitations`: E4 NOT_RUN, 43 proposed institutes, World Model v0 and
   Observatory v0 scope caveats, E1-only reproducibility, anchor caveat,
