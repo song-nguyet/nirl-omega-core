@@ -1,5 +1,19 @@
 # Changelog
 
+## v3.20.0 — 2026-01-01 (Review-case API wiring ReviewManager E0-E4 gates)
+- `ReviewCase.from_dict` serialization; API now exposes the full independent
+  review engine (previously only a simple DB reviews endpoint):
+  `POST/GET /api/v1/review-cases`, `GET /review-cases/{id}`,
+  `POST /review-cases/{id}/evidence`, `POST /review-cases/{id}/approve`.
+- Gates enforced server-side: evidence kinds validated, levels sequential
+  E0->E4, missing evidence rejected, COI declaration mandatory, E4 rejects
+  author/agent self-approval, declared affiliates and same-affiliation
+  reviewers. RBAC: create/evidence researcher, approve reviewer.
+- Durable: cases persisted in runtime_state namespace `review_case` when
+  `fabric_db_path` set and reloaded on restart.
+- Tests: +2 (174 passed, 1 skipped full suite). Docs:
+  `docs/REVIEW-CASES-API.md`.
+
 ## v3.19.0 — 2026-01-01 (RTS Kalman smoother)
 - `nirl_omega/infinity/kalman.py::smooth_trajectory(mean, covariance, steps)`
   implements the Rauch-Tung-Striebel linear-Gaussian smoother: forward

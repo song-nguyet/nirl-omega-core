@@ -69,6 +69,7 @@ from .institutes import INSTITUTES, get_institute, validate_institutes
 from .ledger import Ledger
 from .report import build_report
 from .reproduce import EXPERIMENTS, reproduce, run_experiment
+from .review import ReviewCase, ReviewManager
 from .security import (
     RESOURCE_LIMITS,
     ROLES,
@@ -194,6 +195,28 @@ class ObservationIn(BaseModel):
     year: int = Field(ge=1, le=9999)
     value: float
     source: str = Field(min_length=1, max_length=1000)
+
+
+class ReviewCaseIn(BaseModel):
+    claim_id: str = Field(min_length=1, max_length=128)
+    title: str = Field(min_length=1, max_length=300)
+    author: str = Field(min_length=1, max_length=200)
+    author_affiliation: str = Field(default="", max_length=200)
+    agents: list[str] = Field(default_factory=list, max_length=50)
+
+
+class ReviewEvidenceIn(BaseModel):
+    kind: str = Field(min_length=1, max_length=64)
+    reference: str = Field(min_length=1, max_length=1000)
+    submitted_by: str = Field(default="", max_length=200)
+
+
+class ReviewApproveIn(BaseModel):
+    level: str = Field(pattern=r"^E[0-4]$")
+    reviewer: str = Field(min_length=1, max_length=200)
+    reviewer_affiliation: str = Field(default="", max_length=200)
+    affiliated: bool = False
+    coi_declaration: str = Field(min_length=1, max_length=1000)
 
 
 class LedgerCheckpointIn(BaseModel):
@@ -342,6 +365,7 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
     workflows: dict[str, ResearchProject] = {}
     world_models: dict[str, WorldModel] = {}
     kalman_filters: dict[str, KalmanFilter] = {}
+    review_manager = ReviewManager()
     observatory = CivilizationObservatory()
     ingest_store = (IngestionStore(db_path=fabric_db_path) if fabric_db_path
                     else IngestionStore())
@@ -358,6 +382,9 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
         obs_rows = state_store.all_state("observatory")
         if obs_rows:
             observatory = CivilizationObservatory.from_state(obs_rows[-1]["payload"])
+        for row in state_store.all_state("review_case"):
+            case = ReviewCase.from_dict(row["payload"])
+            review_manager.cases[case.case_id] = case
 
     def persist_state(namespace: str, item_id: str, payload: dict) -> None:
         if state_store is not None:
@@ -375,6 +402,7 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
     app.state.workflows = workflows
     app.state.world_models = world_models
     app.state.kalman_filters = kalman_filters
+    app.state.review_manager = review_manager
     app.state.observatory = observatory
     app.state.ingestion = ingest_store
     app.state.ledger_path = resolved_ledger
@@ -983,6 +1011,65 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
         events = audit.events()
         return {"count": len(events), "events": events[-limit:],
                 "chain": audit.verify_chain()}
+
+    @app.post(f"{API_PREFIX}/review-cases", status_code=201, dependencies=auth)
+    def create_review_case(body: ReviewCaseIn,
+                           role: str = Depends(require_role("create_hypothesis"))):
+        try:
+            case = review_manager.create_case(
+                body.claim_id, body.title, body.author,
+                author_affiliation=body.author_affiliation, agents=body.agents)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        persist_state("review_case", case.case_id, case.to_dict())
+        return case.to_dict()
+
+    @app.get(f"{API_PREFIX}/review-cases", dependencies=auth)
+    def list_review_cases():
+        cases = [review_manager.cases[k].to_dict()
+                 for k in sorted(review_manager.cases)]
+        return {"count": len(cases), "cases": cases}
+
+    @app.get(f"{API_PREFIX}/review-cases/{{case_id}}", dependencies=auth)
+    def get_review_case(case_id: str):
+        case = review_manager.cases.get(case_id)
+        if case is None:
+            raise HTTPException(status_code=404, detail="review case not found")
+        return case.to_dict()
+
+    @app.post(f"{API_PREFIX}/review-cases/{{case_id}}/evidence",
+              dependencies=auth)
+    def add_review_case_evidence(case_id: str, body: ReviewEvidenceIn,
+                                 role: str = Depends(require_role("submit_evidence"))):
+        try:
+            record = review_manager.add_evidence(
+                case_id, body.kind, body.reference,
+                submitted_by=body.submitted_by)
+        except KeyError:
+            raise HTTPException(status_code=404, detail="review case not found")
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        case = review_manager.cases[case_id]
+        persist_state("review_case", case_id, case.to_dict())
+        return {"case_id": case_id, "record": record}
+
+    @app.post(f"{API_PREFIX}/review-cases/{{case_id}}/approve",
+              dependencies=auth)
+    def approve_review_case(case_id: str, body: ReviewApproveIn,
+                            role: str = Depends(require_role("review"))):
+        try:
+            record = review_manager.approve(
+                case_id, body.level, body.reviewer,
+                reviewer_affiliation=body.reviewer_affiliation,
+                affiliated=body.affiliated,
+                coi_declaration=body.coi_declaration)
+        except KeyError:
+            raise HTTPException(status_code=404, detail="review case not found")
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        case = review_manager.cases[case_id]
+        persist_state("review_case", case_id, case.to_dict())
+        return {"record": record, "case": case.to_dict()}
 
     @app.get(f"{API_PREFIX}/report", dependencies=auth)
     def research_report():

@@ -72,6 +72,17 @@ class ReviewCase:
                 "approvals": list(self.approvals),
                 "current_level": self.current_level}
 
+    @classmethod
+    def from_dict(cls, data: dict) -> ReviewCase:
+        return cls(
+            case_id=data["case_id"], claim_id=data["claim_id"],
+            title=data["title"], author=data["author"],
+            author_affiliation=data.get("author_affiliation", ""),
+            agents=list(data.get("agents") or []),
+            evidence=[dict(e) for e in data.get("evidence") or []],
+            approvals=[dict(a) for a in data.get("approvals") or []],
+            current_level=data.get("current_level"))
+
 
 class ReviewManager:
     """Tracks review cases and enforces the E0-E4 gates."""
