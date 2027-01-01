@@ -258,6 +258,73 @@ class AuditLog:
             prev = ev.get("event_hash", prev)
         return {"events": len(self._events), "valid": not errors, "errors": errors}
 
+    @staticmethod
+    def _canon(obj) -> bytes:
+        return json.dumps(obj, sort_keys=True, separators=(",", ":"),
+                          ensure_ascii=False).encode()
+
+    def checkpoint(self, signing_seed: bytes) -> dict:
+        """Signed Ed25519 checkpoint over (events, head_hash)."""
+        from . import ed25519
+        from .ledger import key_fingerprint, public_key_of
+        public_key = public_key_of(signing_seed)  # validates seed length
+        cp = {
+            "type": "nirl-audit-checkpoint", "version": 1,
+            "events": len(self._events),
+            "head_hash": (self._events[-1]["event_hash"]
+                          if self._events else "0" * 64),
+            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }
+        cp["public_key"] = public_key.hex()
+        cp["key_fingerprint"] = key_fingerprint(public_key)
+        body = {k: v for k, v in cp.items()
+                if k not in ("signature", "public_key", "key_fingerprint")}
+        cp["signature"] = ed25519.sign(
+            signing_seed, self._canon(body)).hex()
+        return cp
+
+    def verify_against_checkpoint(self, checkpoint: dict,
+                                  expected_public_key: bytes | None = None) -> dict:
+        from . import ed25519
+        errors: list[str] = []
+        if not isinstance(checkpoint, dict):
+            return {"valid": False, "errors": ["checkpoint is not an object"],
+                    "events": len(self._events), "chain": self.verify_chain()}
+        sig, pk_hex = checkpoint.get("signature"), checkpoint.get("public_key")
+        if not sig or not pk_hex:
+            errors.append("checkpoint unsigned")
+        else:
+            try:
+                pk = bytes.fromhex(pk_hex)
+                if expected_public_key and pk != bytes(expected_public_key):
+                    errors.append("checkpoint signer != expected public key")
+                body = {k: v for k, v in checkpoint.items()
+                        if k not in ("signature", "public_key",
+                                     "key_fingerprint")}
+                if not ed25519.verify(pk, self._canon(body),
+                                      bytes.fromhex(sig)):
+                    errors.append("checkpoint signature invalid")
+            except (ValueError, KeyError) as exc:
+                errors.append(f"malformed checkpoint signature/key ({exc})")
+        cp_events = checkpoint.get("events")
+        if isinstance(cp_events, int) and len(self._events) < cp_events:
+            errors.append(f"audit log truncated: {len(self._events)} events "
+                          f"< checkpoint {cp_events}")
+        elif (isinstance(cp_events, int) and cp_events > 0
+              and len(self._events) >= cp_events
+              and self._events[cp_events - 1].get("event_hash")
+              != checkpoint.get("head_hash")):
+            errors.append("audit log history replaced: head hash at "
+                          "checkpoint position mismatch")
+        chain = self.verify_chain()
+        if not chain["valid"]:
+            errors.extend(f"chain: {e}" for e in chain["errors"])
+        return {"valid": not errors, "errors": errors,
+                "events": len(self._events),
+                "head_hash": (self._events[-1]["event_hash"]
+                              if self._events else "0" * 64),
+                "checkpoint_events": cp_events, "chain": chain}
+
 
 # --------------------------------------------------------------------------
 # Secure defaults + resource limits

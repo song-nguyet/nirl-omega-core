@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.38.0 — 2026-01-01 (Signed audit-log checkpoints: Ed25519 truncation/replacement detection)
+- `AuditLog.checkpoint(signing_seed)` signs (events, head_hash, timestamp)
+  with Ed25519; `verify_against_checkpoint(cp, expected_public_key)`
+  verifies checkpoint signature/key pin, detects truncation and wholesale
+  history replacement, and includes chain validity.
+- CLI: `audit-checkpoint --log PATH --seed-file PATH --out FILE` (signed
+  checkpoint JSON, refuses overwrite); `audit-verify --log PATH
+  [--checkpoint FILE] [--public-key HEX]` verifies chain (+ checkpoint if
+  given), exit 1 on any failure.
+- Tests: +2 (207 passed, 1 skipped full suite). Docs:
+  `docs/AUDIT-LOG.md` updated.
+
 ## v3.37.0 — 2026-01-01 (Review-case CLI)
 - CLI: `review-case-add --db PATH --claim-id --title --author
   [--affiliation] [--agent ...]`, `review-cases-list --db`, `review-case-show

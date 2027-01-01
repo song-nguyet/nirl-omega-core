@@ -111,6 +111,13 @@ def main(argv=None) -> int:
     av = sub.add_parser("audit-verify",
                         help="verify an API audit log JSONL hash chain")
     av.add_argument("--log", required=True)
+    av.add_argument("--checkpoint", default=None)
+    av.add_argument("--public-key", default=None)
+    acp = sub.add_parser("audit-checkpoint",
+                         help="sign an audit log checkpoint (Ed25519)")
+    acp.add_argument("--log", required=True)
+    acp.add_argument("--seed-file", required=True)
+    acp.add_argument("--out", required=True)
     rca = sub.add_parser("review-case-add", help="create a review case")
     rca.add_argument("--db", required=True)
     rca.add_argument("--claim-id", required=True)
@@ -549,9 +556,47 @@ def main(argv=None) -> int:
             print(json.dumps({"valid": False, "errors": [str(exc)]}),
                   file=sys.stderr)
             return 1
+        if args.checkpoint:
+            try:
+                cp = json.loads(Path(args.checkpoint).read_text(encoding="utf-8"))
+                pk = (bytes.fromhex(args.public_key)
+                      if args.public_key else None)
+            except (OSError, ValueError) as exc:
+                print(json.dumps({"valid": False, "errors": [str(exc)]}),
+                      file=sys.stderr)
+                return 1
+            chain = log.verify_chain()
+            cres = log.verify_against_checkpoint(cp, expected_public_key=pk)
+            merged = {"valid": bool(chain.get("valid") and cres.get("valid")),
+                      "errors": (list(chain.get("errors", [])) +
+                                 list(cres.get("errors", []))),
+                      "events": len(log.events()),
+                      "chain": chain, "checkpoint": cres}
+            print(json.dumps(merged, indent=1))
+            return 0 if merged["valid"] else 1
         result = log.verify_chain()
         print(json.dumps(result, indent=1))
         return 0 if result.get("valid") else 1
+    elif args.cmd == "audit-checkpoint":
+        from .ledger import LedgerError, load_seed_file
+        from .security import AuditLog
+        try:
+            if not Path(args.log).is_file():
+                raise LedgerError(f"audit log file not found: {args.log}")
+            out_path = Path(args.out)
+            if out_path.exists():
+                raise LedgerError("output exists; refusing overwrite")
+            seed = load_seed_file(args.seed_file)
+            checkpoint_data = AuditLog(path=args.log).checkpoint(seed)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_text(json.dumps(checkpoint_data, indent=1,
+                                           ensure_ascii=False))
+        except (LedgerError, OSError, ValueError) as exc:
+            print(json.dumps({"status": "FAILED", "error": str(exc)}),
+                  file=sys.stderr)
+            return 1
+        checkpoint_data["out"] = str(out_path)
+        print(json.dumps(checkpoint_data, indent=1))
     elif args.cmd in ("review-case-add", "review-cases-list",
                       "review-case-show", "review-case-evidence",
                       "review-case-approve"):

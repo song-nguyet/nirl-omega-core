@@ -18,6 +18,19 @@
   1..1000). Viewer role gets 403, missing token 401.
 - App startup fails closed if the configured audit log is tampered.
 
+## Signed checkpoints (v3.38.0)
+- `AuditLog.checkpoint(signing_seed)` -> signed Ed25519 checkpoint
+  `{type: nirl-audit-checkpoint, version, events, head_hash, timestamp,
+  public_key, key_fingerprint, signature}`.
+- `AuditLog.verify_against_checkpoint(cp, expected_public_key=None)` ->
+  checks checkpoint signature + optional key pin, detects truncation
+  (`audit log truncated`) and same-length history replacement
+  (`audit log history replaced`), includes chain validity/errors.
+- CLI `nirl-omega audit-checkpoint --log PATH --seed-file PATH --out FILE`
+  (refuses overwrite) and
+  `nirl-omega audit-verify --log PATH [--checkpoint FILE] [--public-key HEX]`
+  (merged chain+checkpoint result; exit 1 if invalid).
+
 ## CLI
 `nirl-omega audit-verify --log PATH` -> prints chain verification JSON,
 exit 1 if missing or invalid.
