@@ -54,6 +54,18 @@ provenance)`:
   not a predictive world simulator. Callables are Python-only (not exposed
   over the JSON API).
 
+## Unscented Kalman Filter (v3.34.0, library Python API)
+`nirl_omega/infinity/ukf.py::UnscentedKalmanFilter(states, mean, covariance,
+provenance, alpha=0.1, beta=2.0, kappa=0.0)`:
+- `predict(f, Q=None, provenance="")` — propagate 2n+1 deterministic sigma
+  points through f, weighted mean/covariance + Q (PSD check).
+- `observe(h, z, R, provenance="")` — sigma-point measurement mean/cross
+  covariance, Kalman gain, covariance update (PSD check); h returns 1-D
+  finite measurement.
+- Hash-chained history, snapshot copies, to_state/from_state including
+  alpha/beta/kappa. Scope: unscented transform state estimator, not a
+  predictive world simulator; Python callables only.
+
 ## Tests
 `tests/test_kalman.py`: scalar update matches conjugate Gaussian (mean 5,
 var 0.5), constant-velocity predict covariance + correlated observe shrink

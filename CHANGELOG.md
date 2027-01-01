@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.34.0 — 2026-01-01 (Unscented Kalman Filter library)
+- New `nirl_omega/infinity/ukf.py::UnscentedKalmanFilter`: nonlinear
+  predict(f, Q) / observe(h, z, R) via deterministic sigma points
+  (unscented transform, no Jacobians), configurable alpha/beta/kappa,
+  full covariance with PSD checks, hash-chained history, snapshot copies,
+  to_state/from_state. Python API (callables Python-only); honest scope note.
+- Tests: +3 (202 passed, 1 skipped full suite). Docs:
+  `docs/KALMAN-FILTER.md` extended.
+
 ## v3.33.0 — 2026-01-01 (Extended Kalman Filter library, full covariance)
 - New `nirl_omega/infinity/ekf.py::ExtendedKalmanFilter`: nonlinear
   predict(f, F_jacobian, Q) / observe(h, H_jacobian, z, R) with first-order

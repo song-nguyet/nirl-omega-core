@@ -30,6 +30,7 @@ from .systems import (
                          ontology_map,
                          validate_evidence_constitution,
 )
+from .ukf import UnscentedKalmanFilter
 from .world_model import WorldModel
 
 __all__ = [
@@ -54,6 +55,7 @@ __all__ = [
                          "ModelRouter",
                          "ResearchProject",
                          "ScientificMemory",
+                         "UnscentedKalmanFilter",
                          "WorldModel",
                          "cross_scale_link",
                          "get_protocol",
