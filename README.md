@@ -75,7 +75,7 @@ quantum backends, external E4 reproduction.
 See `docs/ACCEPTANCE-V2-OMEGA-CORE.md` for per-item acceptance with
 test commands and actual results, and `docs/IMPLEMENTATION-REPORT.md`.
 
-## NIRL Ω∞ (v3.0.0+, current v3.30.0)
+## NIRL Ω∞ (v3.0.0+, current v3.31.0)
 15 layers, 60 logical institutes, 30 tested intelligence engines, 12 scales,
 22-step workflow, Evidence Constitution, Knowledge Fabric, Scientific Memory,
 Independent Science Network, governance risk gates, World Model v0
@@ -103,7 +103,8 @@ filter), `docs/OBSERVATORY-ANALYTICS.md` (long-horizon observatory stats) and
 `docs/DASHBOARD-V2.md` (report-driven static dashboard) and
 `docs/RUNTIME-BACKUP.md` (runtime SQLite info/backup/restore CLI) and
 `docs/CLAIM-REGISTRY.md` (evidence-gated claim status registry) and
-`docs/API-PAGINATION.md` (limit/offset pagination with max page size).
+`docs/API-PAGINATION.md` (limit/offset pagination with max page size) and
+`docs/AGENT-ROLES-API.md` (10 agent role definitions via API/CLI).
 No AGI/ASI/discovery claims; implemented/tested/verified/proposed separated.
 Note: top-level `agents/`, `adapters/`, `backend/`, `core/`, `institutes/`
 are mount-point placeholders (README + `__init__.py`); implementation lives

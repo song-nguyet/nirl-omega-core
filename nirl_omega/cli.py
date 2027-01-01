@@ -111,6 +111,8 @@ def main(argv=None) -> int:
     av = sub.add_parser("audit-verify",
                         help="verify an API audit log JSONL hash chain")
     av.add_argument("--log", required=True)
+    ag = sub.add_parser("agents", help="list agent role definitions")
+    ag.add_argument("--id", default=None)
     i60 = sub.add_parser("institutes60",
                          help="list 60 logical institute protocol scaffolds")
     i60.add_argument("--id", default=None, help="one institute id, e.g. INST-01")
@@ -504,6 +506,23 @@ def main(argv=None) -> int:
         result = log.verify_chain()
         print(json.dumps(result, indent=1))
         return 0 if result.get("valid") else 1
+    elif args.cmd == "agents":
+        from .agents import get_role, list_roles
+        if args.id:
+            try:
+                print(json.dumps(get_role(args.id), indent=1))
+            except KeyError as exc:
+                print(json.dumps({"status": "NOT_FOUND", "error": str(exc)}),
+                      file=sys.stderr)
+                return 1
+        else:
+            roles = list_roles()
+            print(json.dumps({"count": len(roles), "agents": roles,
+                              "status": "ROLES_DEFINED_RUNTIME_NOT_RUN",
+                              "note": ("10 permissioned role definitions; no "
+                                       "agent runtime executes in this core "
+                                       "yet (NOT_RUN, not fabricated)")},
+                             indent=1))
     elif args.cmd == "institutes60":
         from .infinity.protocols import PROTOCOLS, get_protocol, verify_protocols
         if args.id:

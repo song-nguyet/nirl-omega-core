@@ -111,6 +111,33 @@ ROLES: dict[str, RoleSpec] = {r.role_id: r for r in [
 assert len(ROLES) == 10
 
 
+def role_summary(spec: RoleSpec) -> dict:
+    """Serializable role definition (no runtime claims)."""
+    return {
+        "role_id": spec.role_id, "title": spec.title,
+        "permissions": sorted(spec.permissions),
+        "tool_allowlist": sorted(spec.tool_allowlist),
+        "budget": {"max_tokens": spec.budget.max_tokens,
+                   "max_cost_usd": spec.budget.max_cost_usd,
+                   "max_tasks": spec.budget.max_tasks},
+        "timeout_s": spec.timeout_s,
+        "retry": {"max_attempts": spec.retry.max_attempts,
+                  "backoff_s": spec.retry.backoff_s,
+                  "retryable": list(spec.retry.retryable)},
+        "requires_human_gate": spec.requires_human_gate,
+    }
+
+
+def list_roles() -> list[dict]:
+    return [role_summary(ROLES[k]) for k in sorted(ROLES)]
+
+
+def get_role(role_id: str) -> dict:
+    if role_id not in ROLES:
+        raise KeyError(f"unknown agent role {role_id!r}")
+    return role_summary(ROLES[role_id])
+
+
 # ---------------------------------------------------------------- agent
 @dataclass
 class ActivityLog:

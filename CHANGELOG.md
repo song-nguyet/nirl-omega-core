@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.31.0 — 2026-01-01 (Agent role definitions exposed via API/CLI)
+- `nirl_omega/agents.py`: `role_summary/list_roles/get_role` serialize the 10
+  existing RoleSpec definitions (permissions, tool allowlist, budgets,
+  timeout, retry policy, human gate).
+- API `/api/v1/agents` now returns the 10 role definitions with honest
+  `status: ROLES_DEFINED_RUNTIME_NOT_RUN` (previously an empty NOT_RUN list);
+  `GET /api/v1/agents/{role_id}` returns one role or 404.
+- CLI `nirl-omega agents [--id ROLE]`.
+- Tests: +2 (193 passed, 1 skipped full suite). Docs:
+  `docs/AGENT-ROLES-API.md`.
+
 ## v3.30.0 — 2026-01-01 (Pipeline registers NOT_RUN claim + dashboard claims)
 - Pipeline v3 registers a claim in ClaimRegistry for the recorded E1
   evidence (`CLAIM-<project_id>`, provenance links project + ledger record +

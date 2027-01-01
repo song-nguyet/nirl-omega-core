@@ -99,10 +99,12 @@ def test_hypothesis_experiment_evidence_review_flow():
 
 def test_honest_not_run_registries_and_system_status():
     c = client()
-    for path, key in (("/api/v1/agents", "agents"), ("/api/v1/datasets", "datasets"),
-                      ("/api/v1/models", "models")):
+    for path, key in (("/api/v1/datasets", "datasets"), ("/api/v1/models", "models")):
         body = c.get(path, headers=AUTH).json()
         assert body[key] == [] and body["status"] == "NOT_RUN"
+    agents = c.get("/api/v1/agents", headers=AUTH).json()
+    assert agents["count"] == 10
+    assert agents["status"] == "ROLES_DEFINED_RUNTIME_NOT_RUN"
     status = c.get("/api/v1/system/status", headers=AUTH).json()
     assert status["database"]["ok"] is True
     assert status["storage_adapters"]["postgresql"]["status"] == "NOT_RUN"

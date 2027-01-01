@@ -40,6 +40,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from . import __version__
+from .agents import get_role, list_roles
 from .benchmarks import _BENCHMARKS, run_benchmarks
 from .bundle import verify_bundle
 from .campaign import get_campaign, list_campaigns
@@ -634,10 +635,19 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
                              body.affiliated)
 
     @app.get(f"{API_PREFIX}/agents", dependencies=auth)
-    def list_agents():
-        return {"agents": [], "status": "NOT_RUN",
-                "reason": "no agent runtime registry in this core yet; "
-                          "empty list is honest, not fabricated"}
+    def list_agent_roles():
+        roles = list_roles()
+        return {"count": len(roles), "agents": roles,
+                "status": "ROLES_DEFINED_RUNTIME_NOT_RUN",
+                "note": ("10 permissioned role definitions; no agent runtime "
+                         "executes in this core yet (NOT_RUN, not fabricated)")}
+
+    @app.get(f"{API_PREFIX}/agents/{{role_id}}", dependencies=auth)
+    def get_agent_role(role_id: str):
+        try:
+            return get_role(role_id)
+        except KeyError:
+            raise HTTPException(status_code=404, detail="agent role not found")
 
     @app.get(f"{API_PREFIX}/datasets", dependencies=auth)
     def list_datasets():
