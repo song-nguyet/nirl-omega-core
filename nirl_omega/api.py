@@ -195,6 +195,11 @@ class ObservationIn(BaseModel):
     source: str = Field(min_length=1, max_length=1000)
 
 
+class LedgerCheckpointIn(BaseModel):
+    checkpoint: dict
+    public_key_hex: str | None = Field(default=None, max_length=128)
+
+
 class BundleVerifyIn(BaseModel):
     records: list[dict] = Field(min_length=1, max_length=1000)
     public_key_hex: str | None = Field(default=None, max_length=128)
@@ -958,6 +963,22 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
     def research_report():
         return build_report(ledger_path=resolved_ledger,
                             db_path=app.state.fabric_db_path)
+
+    @app.post(f"{API_PREFIX}/ledger/verify-checkpoint", dependencies=auth)
+    def ledger_verify_checkpoint(body: LedgerCheckpointIn):
+        if not resolved_ledger.is_file():
+            raise HTTPException(status_code=404, detail="ledger file not found")
+        try:
+            pk = bytes.fromhex(body.public_key_hex) if body.public_key_hex else None
+        except ValueError as exc:
+            raise HTTPException(status_code=422,
+                                detail="public_key_hex is not valid hex") from exc
+        try:
+            return Ledger(resolved_ledger).verify_against_checkpoint(
+                body.checkpoint, expected_public_key=pk)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422,
+                                detail="checkpoint could not be verified") from exc
 
     @app.get(f"{API_PREFIX}/ledger/verify", dependencies=auth)
     def ledger_verify():

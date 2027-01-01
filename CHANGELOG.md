@@ -1,5 +1,19 @@
 # Changelog
 
+## v3.18.0 — 2026-01-01 (Anchored ledger verification: CLI, API, sink helper)
+- `Ledger.verify_against_sink(sink, expected_public_key)` fetches latest
+  checkpoint and combines strict ledger verification (edited records/bad
+  signatures) with checkpoint verification (tail truncation / wholesale
+  replacement), returning merged errors + `checkpoint_valid`.
+- CLI: `nirl-omega anchor-verify --ledger PATH (--file ANCHOR.jsonl |
+  --url HTTPS_ANCHOR) [--public-key HEX]` (token via NIRL_ANCHOR_TOKEN; exit 1
+  on invalid/missing checkpoint).
+- API: `POST /api/v1/ledger/verify-checkpoint` body
+  `{checkpoint, public_key_hex?}` (bearer auth; validates ledger against a
+  client-supplied signed checkpoint without server-side URL fetching/SSRF).
+- Tests: +3 (168 passed, 1 skipped full suite). Docs:
+  `docs/ANCHOR-VERIFY.md`.
+
 ## v3.17.0 — 2026-01-01 (4 more measured engines: 26 -> 30)
 - New engines in `nirl_omega/infinity/engines.py`:
   `spearman_correlation` (average-rank ties), `fft_spectrum` (detrended

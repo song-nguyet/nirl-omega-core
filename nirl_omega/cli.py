@@ -63,6 +63,13 @@ def main(argv=None) -> int:
     rep.add_argument("--ledger", default="evidence/ledger/ledger.jsonl")
     rep.add_argument("--db", default=None, help="optional SQLite runtime/fabric db path")
     rep.add_argument("--out", default=None, help="write Markdown report to this path")
+    avp = sub.add_parser("anchor-verify",
+                         help="verify the ledger against an anchored checkpoint")
+    avp.add_argument("--ledger", default="evidence/ledger/ledger.jsonl")
+    avp.add_argument("--file", default=None, help="FileAnchorSink JSONL path")
+    avp.add_argument("--url", default=None, help="HttpAnchorSink base URL")
+    avp.add_argument("--public-key", default=None,
+                     help="expected signer public key (hex) to pin")
     ig = sub.add_parser("ingest", help="fetch or import a federation record into the ingestion cache")
     ig.add_argument("--connector", default=None)
     ig.add_argument("--input", default=None, help="JSON file with a fetched record")
@@ -187,6 +194,29 @@ def main(argv=None) -> int:
             print(json.dumps({"status": "FAILED", "error": str(exc)}), file=sys.stderr)
             return 1
         print(json.dumps(out, indent=1, default=str))
+    elif args.cmd == "anchor-verify":
+        from .ledger import (
+            FileAnchorSink,
+            HttpAnchorSink,
+            Ledger,
+            LedgerError,
+        )
+        if bool(args.file) == bool(args.url):
+            print(json.dumps({"valid": False,
+                              "errors": ["provide exactly one of --file or --url"]}),
+                  file=sys.stderr)
+            return 1
+        try:
+            pk = bytes.fromhex(args.public_key) if args.public_key else None
+            sink = FileAnchorSink(args.file) if args.file else HttpAnchorSink(args.url)
+            result = Ledger(args.ledger).verify_against_sink(
+                sink, expected_public_key=pk)
+        except (LedgerError, OSError, ValueError) as exc:
+            print(json.dumps({"valid": False, "errors": [str(exc)]}),
+                  file=sys.stderr)
+            return 1
+        print(json.dumps(result, indent=1, default=str))
+        return 0 if result.get("valid") else 1
     elif args.cmd == "ingest":
         from .ingestion import IngestionStore
         try:

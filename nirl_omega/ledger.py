@@ -479,6 +479,31 @@ class Ledger:
     def publish_anchor(self, sink: AnchorSink) -> dict:
         return sink.publish(self.checkpoint())
 
+    def verify_against_sink(self, sink: AnchorSink,
+                            expected_public_key: bytes | None = None) -> dict:
+        """Fetch the latest checkpoint from an anchor sink and verify this
+        ledger against it (detects tail truncation / wholesale replacement)."""
+        cp = sink.fetch_latest()
+        if cp is None:
+            return {"valid": False,
+                    "errors": ["no checkpoint available at anchor"],
+                    "records": len(self.records()),
+                    "head_hash": self.head_hash(),
+                    "checkpoint_records": 0}
+        base = self.verify(expected_public_key=expected_public_key)
+        ck = self.verify_against_checkpoint(
+            cp, expected_public_key=expected_public_key)
+        errors = list(base["errors"])
+        for err in ck["errors"]:
+            tagged = f"checkpoint: {err}"
+            if tagged not in errors:
+                errors.append(tagged)
+        base["errors"] = errors
+        base["valid"] = not errors
+        base["checkpoint_records"] = ck.get("checkpoint_records")
+        base["checkpoint_valid"] = ck["valid"]
+        return base
+
     def verify_against_checkpoint(self, checkpoint: dict,
                                   expected_public_key: bytes | None = None) -> dict:
         errors = []

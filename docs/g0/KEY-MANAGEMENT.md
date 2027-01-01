@@ -28,7 +28,8 @@ external anchoring until copied/backed up externally (stated honestly).
 `verify_against_checkpoint()` detects tail truncation and wholesale
 history replacement against the anchored checkpoint.
 Status: interface + file sink implemented/tested; a real external anchor
-service is NOT_RUN (owner decision).
+service is NOT_RUN (owner decision). v3.18.0 adds `anchor-verify` CLI and
+`POST /api/v1/ledger/verify-checkpoint` (see `docs/ANCHOR-VERIFY.md`).
 
 ## Legacy migration checkpoint (2026-12-31)
 The 21 records in `evidence/ledger/ledger.jsonl` were appended on
