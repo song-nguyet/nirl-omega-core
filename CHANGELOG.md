@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.44.0 — 2026-01-01 (Audit pagination + single ledger record by hash)
+- `GET /api/v1/audit` adds `offset` and returns `{events, count, total,
+  limit, offset, chain}`; pages walk backwards from newest in chronological
+  order within each page; same pagination contract (limit capped 200, 422 on
+  invalid).
+- `GET /api/v1/ledger/records/{record_hash}` returns the full record by
+  64-hex hash (422 malformed hash, 404 not found / missing ledger).
+- Tests: +2 (216 passed, 1 skipped full suite). Docs:
+  AUDIT-LOG / LEDGER-RECORDS-API updated.
+
 ## v3.43.0 — 2026-01-01 (API token from 0600 file)
 - `create_app` resolves the legacy single token in order: explicit `token=`
   arg -> env `NIRL_API_TOKEN` -> env `NIRL_API_TOKEN_FILE` (regular file,

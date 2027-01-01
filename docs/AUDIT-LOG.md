@@ -13,9 +13,11 @@
   `NIRL_AUDIT_LOG`.
 - Middleware audits every non-health request (rate-limit rejects included);
   `GET /api/v1/health` polling is not logged.
-- `GET /api/v1/audit?limit=100` requires role `reviewer` or `admin`
-  (permission `view_audit`); returns `{count, events, chain}` (limit clamped
-  1..1000). Viewer role gets 403, missing token 401.
+- `GET /api/v1/audit?limit=100&offset=0` requires role `reviewer` or `admin`
+  (permission `view_audit`); returns `{events, count, total, limit, offset,
+  chain}`. Pages walk backwards from the newest event (offset 0 = latest
+  window, chronological order within the page); limit capped at max_page_size
+  200, invalid limit/offset -> 422. Viewer role gets 403, missing token 401.
 - App startup fails closed if the configured audit log is tampered.
 
 ## Signed checkpoints (v3.38.0)

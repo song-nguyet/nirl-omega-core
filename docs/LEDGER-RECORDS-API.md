@@ -15,6 +15,10 @@ evidence ledger JSONL (bearer auth).
   timestamp, signing_mode, reviewer); true returns full records including
   raw_result.
 
+## Single record
+`GET /api/v1/ledger/records/{record_hash}` returns the full record for a
+64-char hex hash; malformed hash -> 422, not found / missing ledger -> 404.
+
 ## Response
 `{records, count, total, limit, offset, filters}`. Missing ledger file ->
 404; unreadable ledger -> 422 generic error.

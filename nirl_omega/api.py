@@ -1179,11 +1179,16 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
             raise HTTPException(status_code=422, detail=str(exc))
 
     @app.get(f"{API_PREFIX}/audit", dependencies=auth)
-    def list_audit_events(limit: int = 100,
+    def list_audit_events(limit: int = 100, offset: int = 0,
                           role: str = Depends(require_role("view_audit"))):
-        limit = max(1, min(limit, 1000))
+        lim, off = _pagination(limit, offset)
         events = audit.events()
-        return {"count": len(events), "events": events[-limit:],
+        total = len(events)
+        end = max(0, total - off)
+        start = max(0, end - lim)
+        page = events[start:end]
+        return {"count": len(page), "total": total, "limit": lim,
+                "offset": off, "events": page,
                 "chain": audit.verify_chain()}
 
     @app.post(f"{API_PREFIX}/review-cases", status_code=201, dependencies=auth)
@@ -1305,6 +1310,26 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
                 "filters": {"status": status,
                             "evidence_level": evidence_level,
                             "claim_id": claim_id, "full": full}}
+
+    @app.get(f"{API_PREFIX}/ledger/records/{{record_hash}}", dependencies=auth)
+    def ledger_record_by_hash(record_hash: str):
+        if (len(record_hash) != 64
+                or any(c not in "0123456789abcdefABCDEF"
+                       for c in record_hash)):
+            raise HTTPException(status_code=422,
+                                detail="record_hash must be 64-char hex")
+        if not resolved_ledger.is_file():
+            raise HTTPException(status_code=404, detail="ledger file not found")
+        try:
+            records = Ledger(resolved_ledger).records()
+        except Exception as exc:
+            raise HTTPException(status_code=422,
+                                detail="ledger could not be read") from exc
+        needle = record_hash.lower()
+        for rec in records:
+            if str(rec.get("record_hash", "")).lower() == needle:
+                return rec
+        raise HTTPException(status_code=404, detail="record not found")
 
     @app.post(f"{API_PREFIX}/ledger/verify-checkpoint", dependencies=auth)
     def ledger_verify_checkpoint(body: LedgerCheckpointIn):
