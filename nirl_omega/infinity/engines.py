@@ -336,6 +336,119 @@ def changepoint(signal: np.ndarray, seed: int = 0) -> dict:
             "provenance": _prov("changepoint", seed)}
 
 
+def _average_ranks(values: np.ndarray) -> np.ndarray:
+    order = np.argsort(values, kind="mergesort")
+    sorted_vals = values[order]
+    ranks = np.empty(len(values), dtype=float)
+    i, n = 0, len(values)
+    while i < n:
+        j = i
+        while j + 1 < n and sorted_vals[j + 1] == sorted_vals[i]:
+            j += 1
+        avg = (i + j) / 2.0 + 1.0
+        ranks[order[i:j + 1]] = avg
+        i = j + 1
+    return ranks
+
+
+def spearman_correlation(x, y, seed: int = 0) -> dict:
+    """Spearman rank correlation (average ranks for ties; Pearson on ranks)."""
+    xv = np.asarray(x, dtype=float)
+    yv = np.asarray(y, dtype=float)
+    if xv.ndim != 1 or yv.ndim != 1 or xv.size != yv.size or xv.size < 2:
+        raise ValueError("x and y must be 1-D arrays of equal length >= 2")
+    if not (np.all(np.isfinite(xv)) and np.all(np.isfinite(yv))):
+        raise ValueError("x and y must be finite")
+    rx, ry = _average_ranks(xv), _average_ranks(yv)
+    if rx.std() == 0 or ry.std() == 0:
+        rho = 0.0
+    else:
+        rho = float(np.corrcoef(rx, ry)[0, 1])
+    return {"rho": rho, "n": int(xv.size),
+            "note": "descriptive rank correlation; not causation",
+            "provenance": _prov("spearman_correlation", seed)}
+
+
+def fft_spectrum(signal, sample_rate: float = 1.0, seed: int = 0) -> dict:
+    """Detrended one-sided FFT; reports dominant non-DC frequency and power."""
+    s = np.asarray(signal, dtype=float)
+    if s.ndim != 1 or s.size < 2:
+        raise ValueError("signal must be a 1-D sequence of length >= 2")
+    if not np.all(np.isfinite(s)):
+        raise ValueError("signal must be finite")
+    if not math.isfinite(sample_rate) or sample_rate <= 0:
+        raise ValueError("sample_rate must be > 0 and finite")
+    centered = s - s.mean()
+    freqs = np.fft.rfftfreq(s.size, d=1.0 / sample_rate)
+    power = (np.abs(np.fft.rfft(centered)) ** 2) / s.size
+    if power.size > 1:
+        idx = 1 + int(np.argmax(power[1:]))
+    else:
+        idx = 0
+    return {"dominant_frequency_hz": float(freqs[idx]),
+            "dominant_power": float(power[idx]),
+            "total_power": float(power[1:].sum()),
+            "n_samples": int(s.size),
+            "sample_rate": float(sample_rate),
+            "provenance": _prov("fft_spectrum", seed)}
+
+
+def pca_variance(data, seed: int = 0) -> dict:
+    """PCA via SVD on centered samples: explained variance ratios."""
+    arr = np.asarray(data, dtype=float)
+    if arr.ndim != 2 or arr.shape[0] < 2 or arr.shape[1] < 1:
+        raise ValueError("data must be 2-D with >= 2 samples and >= 1 feature")
+    if not np.all(np.isfinite(arr)):
+        raise ValueError("data must be finite")
+    centered = arr - arr.mean(axis=0)
+    _, singular, _ = np.linalg.svd(centered, full_matrices=False)
+    total = float((singular ** 2).sum()) / (arr.shape[0] - 1)
+    var = (singular ** 2) / (arr.shape[0] - 1)
+    if total > 0:
+        ratio = var / total
+    else:
+        ratio = np.zeros_like(var)
+    cumulative = np.cumsum(ratio)
+    return {"explained_variance": [float(v) for v in var],
+            "explained_variance_ratio": [float(v) for v in ratio],
+            "cumulative_ratio": [float(v) for v in cumulative],
+            "n_samples": int(arr.shape[0]), "n_features": int(arr.shape[1]),
+            "provenance": _prov("pca_variance", seed)}
+
+
+def markov_stationary(transition, tolerance: float = 1e-12,
+                      max_iterations: int = 100_000, seed: int = 0) -> dict:
+    """Stationary distribution of a row-stochastic transition matrix via
+    power iteration; returns NOT_RUN if it does not converge."""
+    p = np.asarray(transition, dtype=float)
+    if p.ndim != 2 or p.shape[0] != p.shape[1] or p.shape[0] < 1:
+        raise ValueError("transition must be a non-empty square matrix")
+    if not np.all(np.isfinite(p)) or np.any(p < 0):
+        raise ValueError("transition entries must be finite and >= 0")
+    if not np.allclose(p.sum(axis=1), 1.0, atol=1e-8):
+        raise ValueError("every transition row must sum to 1")
+    n = p.shape[0]
+    dist = np.full(n, 1.0 / n)
+    converged = False
+    iterations = 0
+    for it in range(1, max_iterations + 1):
+        nxt = dist @ p
+        if float(np.max(np.abs(nxt - dist))) < tolerance:
+            dist = nxt
+            iterations = it
+            converged = True
+            break
+        dist = nxt
+    if not converged:
+        return {"status": "NOT_RUN",
+                "reason": "power iteration did not converge (periodic or reducible?)",
+                "provenance": _prov("markov_stationary", seed)}
+    residual = float(np.max(np.abs(dist @ p - dist)))
+    return {"stationary": [float(v) for v in dist],
+            "iterations": iterations, "residual": residual, "n": n,
+            "provenance": _prov("markov_stationary", seed)}
+
+
 ENGINES = {
     "discovery": discovery, "pattern_recognition": pattern_recognition, "causal": causal_ate,
     "contradiction": contradiction, "falsification": falsification, "math_proof": math_proof,
@@ -348,6 +461,8 @@ ENGINES = {
     "bootstrap_ci": bootstrap_ci, "multiple_testing": multiple_testing,
     "ols_regression": ols_regression, "graph_metrics": graph_metrics,
     "bayesian_update": bayesian_update, "changepoint": changepoint,
+    "spearman_correlation": spearman_correlation, "fft_spectrum": fft_spectrum,
+    "pca_variance": pca_variance, "markov_stationary": markov_stationary,
 }
 ENGINE_META = {
     name: {"engine_id": f"ENG-{i+1:02d}", "name": name, "status": "tested",

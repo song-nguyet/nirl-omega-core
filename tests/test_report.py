@@ -35,7 +35,7 @@ def test_build_report_with_reproducibility_audit(tmp_path):
     assert rep["registries"]["layers"] == 15
     assert rep["registries"]["institutes"] == 60
     assert rep["registries"]["institutes_proposed"] == 43
-    assert rep["registries"]["engines"] == 26
+    assert rep["registries"]["engines"] == 30
     led_sec = rep["ledger"]
     assert led_sec["exists"] is True
     assert led_sec["verify"]["valid"] is True

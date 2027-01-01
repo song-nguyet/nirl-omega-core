@@ -8,7 +8,7 @@ reruns, durable runtime state and explicit limitations.
 - `metadata`: repo, installed version, generated timestamp, scope note.
 - `institutes`: `validate_institutes()` (31 institutes, capability counts).
 - `registries`: layer/institute/scale/foundation/engine counts
-  (60 logical institutes: 17 tested / 43 proposed; 26 engines tested).
+  (60 logical institutes: 17 tested / 43 proposed; 30 engines tested).
 - `ledger`: existence, `Ledger(...).verify()` strict result, record count,
   head hash, by status/level counters, and `reproducibility` audit:
   records whose `raw_result` has `experiment/seed/result_sha256` are rerun

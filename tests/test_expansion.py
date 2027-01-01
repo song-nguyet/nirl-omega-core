@@ -31,7 +31,7 @@ REC = {"claim_id": "c", "status": "PASS", "evidence_level": "E1",
 
 # ---------------------------------------------------------------- engines
 def test_six_new_engines_registered():
-    assert len(ENGINES) == 26 and len(ENGINE_META) == 26
+    assert len(ENGINES) == 30 and len(ENGINE_META) == 30
     for name in ("bootstrap_ci", "multiple_testing", "ols_regression",
                  "graph_metrics", "bayesian_update", "changepoint"):
         assert name in ENGINES and ENGINE_META[name]["status"] == "tested"
@@ -144,7 +144,7 @@ def test_http_anchor_sink_refuses_insecure_remote_url():
 def test_api_engines_list_and_run():
     c = TestClient(create_app(token=TOKEN))
     r = c.get("/api/v1/infinity/engines", headers=AUTH)
-    assert r.status_code == 200 and r.json()["count"] == 26
+    assert r.status_code == 200 and r.json()["count"] == 30
     r = c.post("/api/v1/infinity/engines/run", headers=RESEARCHER,
                json={"name": "falsification",
                      "params": {"predicted": 1.0, "observed": 2.0, "tolerance": 0.1}})
@@ -260,7 +260,7 @@ def test_cli_verify_and_engines(tmp_path, capsys):
     capsys.readouterr()
     assert main(["engines"]) == 0
     engines = json.loads(capsys.readouterr().out)
-    assert len(engines) == 26
+    assert len(engines) == 30
 
 
 # ---------------------------------------------------------------- numpy 2
@@ -321,9 +321,9 @@ def test_dashboard_builds_from_real_data(tmp_path):
     led.append(REC)
     info = mod.build_dashboard(tmp_path)
     assert info["institutes"] == 31
-    assert info["engines"] == 26
+    assert info["engines"] == 30
     assert info["evidence_records"] == 1
     assert info["ledger_valid"] is True
     page = (tmp_path / "frontend" / "dashboard" / "index.html").read_text()
-    assert "Engines: 26" in page and "Ledger valid: True" in page
+    assert "Engines: 30" in page and "Ledger valid: True" in page
     assert "Ledger head:" in page

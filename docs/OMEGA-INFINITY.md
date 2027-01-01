@@ -11,8 +11,8 @@ separate everywhere.
   adapters, evidence ledger, API, benchmarks already present and reused.
 - nirl-research-lab: preserved unchanged (read-only target, audit history).
 - Duplication avoided: Infinity reuses ledger/agents/federation; new code is
-  registries, 26 engines (6 added in v3.2.0), workflow, fabric, memory,
-  network, governance.
+  registries, 30 engines (6 added in v3.2.0, 4 in v3.17.0), workflow,
+  fabric, memory, network, governance.
 
 ## Architecture map (15 layers, spec §3)
 Reality Interface → Data Intelligence → Ontology → Knowledge Graph Ω →
@@ -46,7 +46,7 @@ small diagonal-Gaussian state tracker and Civilization Observatory v0 is a
 descriptive indicator store — neither is a predictive civilization model;
 full civilization intelligence layer L14 remains proposed).
 
-## 26 engines
+## 30 engines
 All implemented and unit-tested with measured synthetic results:
 discovery, pattern, causal (refuses without randomized design),
 contradiction, falsification, math proof (SymPy; Lean/Z3 NOT_RUN),
@@ -56,8 +56,9 @@ memory evolution, model selection (AIC), agent negotiation,
 resource optimization, reproduction, anomaly, open discovery
 (hypotheses only), self-audit, bootstrap CI, multiple testing
 (Benjamini-Hochberg), OLS regression, graph metrics, Bayesian update
-(Beta-Binomial), changepoint. Raw timings: `evidence/infinity-benchmarks.json`
-via `scripts/bench_infinity.py`.
+(Beta-Binomial), changepoint, Spearman rank correlation, FFT spectrum,
+PCA variance, Markov stationary distribution. Raw timings:
+`evidence/infinity-benchmarks.json` via `scripts/bench_infinity.py`.
 
 ## v3.2.0 expansion
 - API: engines list/run, workflow create/get/advance, fabric

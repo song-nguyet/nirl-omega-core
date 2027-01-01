@@ -35,8 +35,8 @@ def test_cross_scale_not_proof():
     assert link["physical_relation_proven"] is False
 
 
-def test_twenty_six_engines_registered():
-    assert len(ENGINES) == 26 and len(ENGINE_META) == 26
+def test_thirty_engines_registered():
+    assert len(ENGINES) == 30 and len(ENGINE_META) == 30
 
 
 def test_engines_measured():

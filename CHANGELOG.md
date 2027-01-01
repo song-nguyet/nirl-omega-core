@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.17.0 — 2026-01-01 (4 more measured engines: 26 -> 30)
+- New engines in `nirl_omega/infinity/engines.py`:
+  `spearman_correlation` (average-rank ties), `fft_spectrum` (detrended
+  one-sided FFT, dominant non-DC frequency + power), `pca_variance` (SVD
+  explained variance ratios + cumulative), `markov_stationary` (row-stochastic
+  validation + power iteration, NOT_RUN if periodic/non-convergent).
+- Engine count now 30; API/engine registry/report/dashboard reflect it.
+- Tests: +4 (165 passed, 1 skipped full suite); updated count assertions.
+  Docs: `docs/ENGINES-30.md`, OMEGA-INFINITY/README updated.
+
 ## v3.16.0 — 2026-01-01 (API hardening: security headers, request IDs, body limit)
 - API middleware now stamps security headers on every response
   (`X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
