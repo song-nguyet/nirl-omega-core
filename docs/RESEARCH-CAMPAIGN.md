@@ -32,6 +32,15 @@ ledger file.
 Exit 1 with JSON error on stderr for missing seed-file, bad JSON or invalid
 spec.
 
+## Persistence and API (v3.23.0)
+- With `db_path`, the full campaign summary is saved in DurableStore
+  runtime_state namespace `campaign`; summary["persisted"] is True.
+- `list_campaigns(db_path)` / `get_campaign(campaign_id, db_path)` helpers.
+- `GET /api/v1/campaigns` (compact list + count; empty with note when no
+  runtime db configured) and `GET /api/v1/campaigns/{campaign_id}` (full
+  summary, 404 unknown), bearer auth.
+- Audit report runtime includes `campaigns` count and Markdown `Campaigns: N`.
+
 ## Honest scope
 Simulation/E1 batch runs; deterministic local reruns only, not independent
 E3/E4 verification.

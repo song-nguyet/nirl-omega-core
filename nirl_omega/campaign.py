@@ -11,6 +11,7 @@ from __future__ import annotations
 import uuid
 
 from .bundle import export_bundle, verify_bundle, write_bundle
+from .durable import DurableStore
 from .ledger import Ledger, public_key_of
 from .report import build_report, write_markdown
 from .reproduce import EXPERIMENTS, record_experiment
@@ -112,4 +113,32 @@ def run_campaign(*, spec, ledger_path, signing_seed: bytes,
     if report_path is not None:
         write_markdown(report, report_path)
         summary["report_markdown"] = str(report_path)
+    summary["persisted"] = False
+    if db_path is not None:
+        summary["persisted"] = True
+        store = DurableStore(db_path)
+        try:
+            store.save_state("campaign", campaign_id, summary)
+        finally:
+            store.close()
     return summary
+
+
+def list_campaigns(db_path=None) -> list[dict]:
+    """List persisted campaign summaries (requires a runtime db path)."""
+    if not db_path:
+        return []
+    store = DurableStore(db_path)
+    try:
+        items = [r["payload"] for r in store.all_state("campaign")]
+    finally:
+        store.close()
+    items.sort(key=lambda x: str(x.get("campaign_id", "")))
+    return items
+
+
+def get_campaign(campaign_id: str, db_path=None) -> dict:
+    for camp in list_campaigns(db_path):
+        if camp.get("campaign_id") == campaign_id:
+            return camp
+    raise KeyError(f"unknown campaign {campaign_id!r}")

@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.23.0 — 2026-01-01 (Durable campaign history + campaigns API + report)
+- `run_campaign(..., db_path=...)` persists its full summary in DurableStore
+  runtime_state namespace `campaign` and sets `persisted: true` (false when
+  no db_path). New `list_campaigns(db_path)` and `get_campaign(id, db_path)`.
+- API: `GET /api/v1/campaigns` (compact list + count; honest empty note when
+  no runtime db configured) and `GET /api/v1/campaigns/{campaign_id}` (full
+  summary; 404 unknown), bearer auth.
+- Report runtime adds `campaigns` count and Markdown `Campaigns: N` line.
+- Tests: +2 (178 passed, 1 skipped full suite). Docs:
+  `docs/RESEARCH-CAMPAIGN.md` / `docs/RESEARCH-REPORT.md` updated.
+
 ## v3.22.0 — 2026-01-01 (Pipeline v2: attaches E0/E1 review case, no self-approval)
 - `run_research_pipeline` now creates a `ReviewManager` case for the recorded
   E1 evidence and attaches proposer-submitted evidence: claim_statement,

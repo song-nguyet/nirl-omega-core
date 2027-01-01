@@ -139,7 +139,8 @@ def _runtime_section(db_path) -> dict:
                               "errors": ing_ver["errors"]},
                 "review_cases": len(review_rows),
                 "review_cases_valid": review_valid,
-                "review_levels": dict(levels)}
+                "review_levels": dict(levels),
+                "campaigns": len(store.all_state("campaign"))}
     finally:
         store.close()
 
@@ -273,6 +274,7 @@ def render_markdown(report: dict) -> str:
                      f"valid: {ing.get('valid')}")
         lines.append(f"Review cases: {rt.get('review_cases', 0)} "
                      f"(valid: {rt.get('review_cases_valid', 0)})")
+        lines.append(f"Campaigns: {rt.get('campaigns', 0)}")
     else:
         lines.append("Runtime state not provided (in-memory or persisted DB not supplied).")
     lines.append("")

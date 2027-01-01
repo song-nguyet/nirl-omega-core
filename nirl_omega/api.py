@@ -42,6 +42,7 @@ from pydantic import BaseModel, Field
 from . import __version__
 from .benchmarks import _BENCHMARKS, run_benchmarks
 from .bundle import verify_bundle
+from .campaign import get_campaign, list_campaigns
 from .database import Database, storage_adapters
 from .infinity import (
     ENGINE_META,
@@ -980,6 +981,26 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
             raise HTTPException(status_code=422,
                                 detail="public_key_hex is not valid hex") from exc
         return verify_bundle(body.records, expected_public_key=pk)
+
+    @app.get(f"{API_PREFIX}/campaigns", dependencies=auth)
+    def list_campaigns_endpoint():
+        dbp = app.state.fabric_db_path
+        if not dbp:
+            return {"count": 0, "campaigns": [],
+                    "note": "no persistent runtime db configured"}
+        items = list_campaigns(dbp)
+        keys = ("campaign_id", "campaign_name", "experiments",
+                "records_recorded", "passed", "failed", "reproducibility",
+                "e4", "report_markdown", "persisted")
+        compact = [{k: it.get(k) for k in keys} for it in items]
+        return {"count": len(items), "campaigns": compact}
+
+    @app.get(f"{API_PREFIX}/campaigns/{{campaign_id}}", dependencies=auth)
+    def get_campaign_endpoint(campaign_id: str):
+        try:
+            return get_campaign(campaign_id, app.state.fabric_db_path)
+        except KeyError:
+            raise HTTPException(status_code=404, detail="campaign not found")
 
     @app.get(f"{API_PREFIX}/ingestion", dependencies=auth)
     def list_ingestion(connector: str | None = None):
