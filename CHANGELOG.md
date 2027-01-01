@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.25.0 — 2026-01-01 (Ed25519 key management CLI)
+- CLI `keygen --out PATH`: generates seed, writes 0600 file (refuses
+  overwrite), prints public key + key fingerprint only (seed value never
+  printed).
+- CLI `key-info --seed-file PATH [--ledger PATH]`: loads seed fail-closed
+  (permission check), prints public key/fingerprint; with `--ledger` reports
+  record count, how many records match this key fingerprint, and all signer
+  fingerprints/public keys with record counts.
+- Tests: +2 (183 passed, 1 skipped full suite). Docs:
+  `docs/g0/KEY-MANAGEMENT.md` updated.
+
 ## v3.24.0 — 2026-01-01 (Dashboard v2 from integrated report)
 - `scripts/build_dashboard.py` now builds the static dashboard from
   `build_report(...)`: protocols validity, reproducibility counts, audit

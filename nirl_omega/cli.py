@@ -67,6 +67,12 @@ def main(argv=None) -> int:
     rep.add_argument("--ledger", default="evidence/ledger/ledger.jsonl")
     rep.add_argument("--db", default=None, help="optional SQLite runtime/fabric db path")
     rep.add_argument("--out", default=None, help="write Markdown report to this path")
+    kg = sub.add_parser("keygen", help="generate a 0600 Ed25519 evidence seed file")
+    kg.add_argument("--out", required=True)
+    ki = sub.add_parser("key-info", help="show public key/fingerprint of a seed file")
+    ki.add_argument("--seed-file", required=True)
+    ki.add_argument("--ledger", default=None,
+                    help="optional ledger path to report signer fingerprints/matches")
     avp = sub.add_parser("anchor-verify",
                          help="verify the ledger against an anchored checkpoint")
     avp.add_argument("--ledger", default="evidence/ledger/ledger.jsonl")
@@ -212,6 +218,70 @@ def main(argv=None) -> int:
             print(json.dumps({"status": "FAILED", "error": str(exc)}), file=sys.stderr)
             return 1
         print(json.dumps(out, indent=1, default=str))
+    elif args.cmd == "keygen":
+        from .ledger import (
+            LedgerError,
+            generate_seed,
+            key_fingerprint,
+            public_key_of,
+            save_seed_file,
+        )
+        try:
+            seed = generate_seed()
+            path = save_seed_file(args.out, seed)
+            pk = public_key_of(seed)
+        except (LedgerError, OSError, ValueError) as exc:
+            print(json.dumps({"status": "FAILED", "error": str(exc)}),
+                  file=sys.stderr)
+            return 1
+        print(json.dumps({
+            "seed_file": str(path), "public_key": pk.hex(),
+            "key_fingerprint": key_fingerprint(pk),
+            "note": "seed written to 0600 file; seed value is never printed",
+        }, indent=1))
+    elif args.cmd == "key-info":
+        from .ledger import (
+            Ledger,
+            LedgerError,
+            key_fingerprint,
+            load_seed_file,
+            public_key_of,
+        )
+        try:
+            seed = load_seed_file(args.seed_file)
+            pk = public_key_of(seed)
+            fp = key_fingerprint(pk)
+            out = {"seed_file": args.seed_file, "public_key": pk.hex(),
+                   "key_fingerprint": fp}
+            if args.ledger:
+                if not Path(args.ledger).is_file():
+                    raise LedgerError(f"ledger file not found: {args.ledger}")
+                recs = Ledger(args.ledger).records()
+                signers: dict[str, dict] = {}
+                for rec in recs:
+                    rpk = rec.get("public_key")
+                    if not isinstance(rpk, str) or not rpk:
+                        continue
+                    try:
+                        b = bytes.fromhex(rpk)
+                    except ValueError:
+                        continue
+                    entry = signers.setdefault(b.hex(), {
+                        "public_key": b.hex(),
+                        "key_fingerprint": key_fingerprint(b), "records": 0})
+                    entry["records"] += 1
+                out["ledger"] = {
+                    "records": len(recs),
+                    "matching_key": sum(1 for rec in recs
+                                        if rec.get("key_fingerprint") == fp),
+                    "signers": sorted(signers.values(),
+                                      key=lambda x: x["key_fingerprint"]),
+                }
+        except (LedgerError, OSError, ValueError) as exc:
+            print(json.dumps({"status": "FAILED", "error": str(exc)}),
+                  file=sys.stderr)
+            return 1
+        print(json.dumps(out, indent=1))
     elif args.cmd == "anchor-verify":
         from .ledger import (
             FileAnchorSink,

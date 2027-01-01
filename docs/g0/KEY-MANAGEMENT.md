@@ -13,6 +13,14 @@
   `trusted_public_keys=[...]` during rotation. An internally-consistent
   attacker chain with a different key is rejected only when pinned.
 
+## CLI (v3.25.0)
+- `nirl-omega keygen --out PATH` — creates a new 0600 seed file (refuses
+  overwrite), prints public key + fingerprint; never prints the seed value.
+- `nirl-omega key-info --seed-file PATH [--ledger PATH]` — prints public
+  key/fingerprint (unsafe permissions/missing file fail closed); with
+  `--ledger` also lists ledger records, matching-key count and signer
+  fingerprints/public keys with record counts.
+
 ## Rotation
 1. Generate new seed (`generate_seed()`), store `0600` outside repo.
 2. Publish new public key + fingerprint (`key_fingerprint`) in repo docs.
