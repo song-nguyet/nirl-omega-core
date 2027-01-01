@@ -26,6 +26,16 @@ provenance and evidence-gated transitions.
 Durable via runtime_state namespace `claim` when `fabric_db_path` is set.
 Audit report runtime includes `claims` count and Markdown `Claims: N`.
 
+## CLI (v3.36.0)
+- `nirl-omega claims-add --db PATH --claim-id ID --statement S --provenance P
+  [--source-repo R] [--commit-sha SHA] [--proposer NAME]`
+- `nirl-omega claims-list --db PATH`
+- `nirl-omega claims-show --db PATH --id ID`
+- `nirl-omega claims-set-status --db PATH --id ID --status STATUS
+  --evidence-ref REF [--evidence-ref REF ...] --reviewer NAME --coi TEXT`
+  (same gates; persisted in namespace `claim`; exit 1 on gate/validation
+  failure).
+
 ## Tests
 `tests/test_claims_api.py`: transition gates (evidence/reviewer/COI/self-
 review/status/duplicate), history append, API RBAC + durability across

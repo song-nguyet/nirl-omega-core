@@ -111,6 +111,26 @@ def main(argv=None) -> int:
     av = sub.add_parser("audit-verify",
                         help="verify an API audit log JSONL hash chain")
     av.add_argument("--log", required=True)
+    ca = sub.add_parser("claims-add", help="register a claim in the durable registry")
+    ca.add_argument("--db", required=True)
+    ca.add_argument("--claim-id", required=True)
+    ca.add_argument("--statement", required=True)
+    ca.add_argument("--provenance", required=True)
+    ca.add_argument("--source-repo", default="")
+    ca.add_argument("--commit-sha", default="")
+    ca.add_argument("--proposer", default="")
+    cl = sub.add_parser("claims-list", help="list claims from the durable registry")
+    cl.add_argument("--db", required=True)
+    cs = sub.add_parser("claims-show", help="show one claim")
+    cs.add_argument("--db", required=True)
+    cs.add_argument("--id", required=True)
+    cst = sub.add_parser("claims-set-status", help="set claim status with evidence gates")
+    cst.add_argument("--db", required=True)
+    cst.add_argument("--id", required=True)
+    cst.add_argument("--status", required=True)
+    cst.add_argument("--evidence-ref", action="append", default=None)
+    cst.add_argument("--reviewer", required=True)
+    cst.add_argument("--coi", default="")
     ag = sub.add_parser("agents", help="list agent role definitions")
     ag.add_argument("--id", default=None)
     i60 = sub.add_parser("institutes60",
@@ -506,6 +526,56 @@ def main(argv=None) -> int:
         result = log.verify_chain()
         print(json.dumps(result, indent=1))
         return 0 if result.get("valid") else 1
+    elif args.cmd in ("claims-add", "claims-list", "claims-show",
+                      "claims-set-status"):
+        from .claims import ClaimRegistry
+        from .durable import DurableStore
+
+        def _load_registry(path):
+            if not Path(path).is_file():
+                return ClaimRegistry()
+            dstore = DurableStore(path)
+            try:
+                rows = dstore.all_state("claim")
+                if rows:
+                    return ClaimRegistry.from_state(rows[-1]["payload"])
+                return ClaimRegistry()
+            finally:
+                dstore.close()
+
+        def _save_registry(path, registry):
+            dstore = DurableStore(path)
+            try:
+                dstore.save_state("claim", "main", registry.to_state())
+            finally:
+                dstore.close()
+
+        try:
+            registry = _load_registry(args.db)
+            if args.cmd == "claims-add":
+                out = registry.register(
+                    args.claim_id, args.statement,
+                    source_repo=args.source_repo, commit_sha=args.commit_sha,
+                    provenance=args.provenance, proposer=args.proposer)
+                _save_registry(args.db, registry)
+                print(json.dumps(out, indent=1, default=str))
+            elif args.cmd == "claims-list":
+                print(json.dumps({
+                    "count": len(registry.claims),
+                    "claims": registry.list_claims(),
+                    "summary": registry.summary()}, indent=1, default=str))
+            elif args.cmd == "claims-show":
+                print(json.dumps(registry.get(args.id), indent=1, default=str))
+            else:
+                out = registry.set_status(
+                    args.id, args.status, args.evidence_ref or [],
+                    args.reviewer, coi_declaration=args.coi)
+                _save_registry(args.db, registry)
+                print(json.dumps(out, indent=1, default=str))
+        except (KeyError, ValueError, TypeError, OSError) as exc:
+            print(json.dumps({"status": "FAILED", "error": str(exc)}),
+                  file=sys.stderr)
+            return 1
     elif args.cmd == "agents":
         from .agents import get_role, list_roles
         if args.id:

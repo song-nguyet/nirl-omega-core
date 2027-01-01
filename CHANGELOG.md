@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.36.0 — 2026-01-01 (Claim registry CLI)
+- CLI: `claims-add --db PATH --claim-id --statement --provenance
+  [--source-repo --commit-sha --proposer]`, `claims-list --db`, `claims-show
+  --db --id`, `claims-set-status --db --id --status --evidence-ref ... 
+  --reviewer --coi` (appendable evidence refs). Uses ClaimRegistry gates
+  (evidence/reviewer/COI/no self-review) and persists in DurableStore
+  runtime_state namespace `claim`.
+- Tests: +1 (204 passed, 1 skipped full suite). Docs:
+  `docs/CLAIM-REGISTRY.md` updated.
+
 ## v3.35.0 — 2026-01-01 (Read-only ledger records API)
 - `GET /api/v1/ledger/records` (bearer auth): paginated read-only view of
   the configured ledger with filters `status`, `evidence_level`, `claim_id`,
