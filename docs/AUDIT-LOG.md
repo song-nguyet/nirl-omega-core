@@ -31,6 +31,13 @@
   `nirl-omega audit-verify --log PATH [--checkpoint FILE] [--public-key HEX]`
   (merged chain+checkpoint result; exit 1 if invalid).
 
+## API checkpoint verification (v3.39.0)
+`POST /api/v1/audit/verify-checkpoint` (bearer auth + role `view_audit` =
+reviewer/admin) body `{checkpoint: {...}, public_key_hex?: str}` -> verifies
+the live audit chain against the supplied signed checkpoint (Ed25519
+signature/key pin, truncation/replacement, chain validity). Malformed hex ->
+422; viewer 403; missing token 401. No server-side URL fetching.
+
 ## CLI
 `nirl-omega audit-verify --log PATH` -> prints chain verification JSON,
 exit 1 if missing or invalid.

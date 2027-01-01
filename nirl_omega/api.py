@@ -243,6 +243,11 @@ class LedgerCheckpointIn(BaseModel):
     public_key_hex: str | None = Field(default=None, max_length=128)
 
 
+class AuditCheckpointIn(BaseModel):
+    checkpoint: dict
+    public_key_hex: str | None = Field(default=None, max_length=128)
+
+
 class BundleVerifyIn(BaseModel):
     records: list[dict] = Field(min_length=1, max_length=1000)
     public_key_hex: str | None = Field(default=None, max_length=128)
@@ -1213,6 +1218,17 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
         case = review_manager.cases[case_id]
         persist_state("review_case", case_id, case.to_dict())
         return {"record": record, "case": case.to_dict()}
+
+    @app.post(f"{API_PREFIX}/audit/verify-checkpoint", dependencies=auth)
+    def audit_verify_checkpoint(body: AuditCheckpointIn,
+                                role: str = Depends(require_role("view_audit"))):
+        try:
+            pk = bytes.fromhex(body.public_key_hex) if body.public_key_hex else None
+        except ValueError as exc:
+            raise HTTPException(status_code=422,
+                                detail="public_key_hex is not valid hex") from exc
+        return audit.verify_against_checkpoint(body.checkpoint,
+                                               expected_public_key=pk)
 
     @app.get(f"{API_PREFIX}/report", dependencies=auth)
     def research_report():

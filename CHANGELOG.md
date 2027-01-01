@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.39.0 — 2026-01-01 (Audit checkpoint verification API)
+- API `POST /api/v1/audit/verify-checkpoint` (role `view_audit`, reviewer/
+  admin) body `{checkpoint, public_key_hex?}` verifies the live audit chain
+  against a client-supplied signed checkpoint (signature/key pin, truncation,
+  replacement, chain validity); bad hex -> 422; viewer 403; unauth 401.
+- Tests: +1 (208 passed, 1 skipped full suite). Docs:
+  `docs/AUDIT-LOG.md` updated.
+
 ## v3.38.0 — 2026-01-01 (Signed audit-log checkpoints: Ed25519 truncation/replacement detection)
 - `AuditLog.checkpoint(signing_seed)` signs (events, head_hash, timestamp)
   with Ed25519; `verify_against_checkpoint(cp, expected_public_key)`
