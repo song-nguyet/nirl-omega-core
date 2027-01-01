@@ -335,7 +335,7 @@ SECURE_DEFAULTS = {
     "debug": False,
     "cors_allow_origins": [],          # no CORS unless explicitly configured
     "auth_required": True,             # only /health is public
-    "token_source": "env:NIRL_API_TOKEN",
+    "token_source": "env:NIRL_API_TOKEN (or NIRL_API_TOKEN_FILE 0600; or token_roles/hashes)",
     "tls": "NOT_RUN (deployment responsibility)",
     "error_detail": "generic (no stack traces / internals leaked)",
     "security_headers": ["X-Content-Type-Options", "Referrer-Policy",

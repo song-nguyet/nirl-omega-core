@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.43.0 — 2026-01-01 (API token from 0600 file)
+- `create_app` resolves the legacy single token in order: explicit `token=`
+  arg -> env `NIRL_API_TOKEN` -> env `NIRL_API_TOKEN_FILE` (regular file,
+  POSIX 0600 required, single non-whitespace token; fails closed with
+  ValueError on missing/empty/loose-permission/directory/invalid content).
+- Tests: +3 (214 passed, 1 skipped full suite). Docs:
+  `docs/TOKEN-ROLES.md` updated.
+
 ## v3.42.0 — 2026-01-01 (Report/dashboard include Kalman filter runtime state)
 - Report runtime now counts persisted `kalman` filters + validates each via
   `KalmanFilter.from_state` (`kalman_filters`, `kalman_filters_valid`),

@@ -15,6 +15,14 @@ binds roles to tokens on the server and ignores the header entirely.
 - `security.hash_token(token)` returns the SHA-256 hex digest.
 - Param `token_roles` takes precedence over the env table.
 
+## Token file (v3.43.0)
+Legacy single-token resolution order: `create_app(token=...)` arg ->
+`NIRL_API_TOKEN` env -> `NIRL_API_TOKEN_FILE` env. The file must be a
+regular file, mode 0600 on POSIX (group/world bits refused), containing a
+single non-empty token without whitespace; missing/empty/loose/invalid files
+raise `ValueError` at startup (fail closed). Prefer this over shell history
+or committed env files.
+
 ## Behaviour
 - Bearer token is hashed and matched in constant time against the table;
   unknown/missing token -> 401.

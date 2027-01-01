@@ -330,6 +330,34 @@ def _json_safe(value):
     return str(value)
 
 
+def _read_token_file(path_value: str) -> str:
+    p = Path(path_value)
+    if not p.is_file():
+        raise ValueError(f"token file not found or not a regular file: {path_value}")
+    if os.name == "posix":
+        mode = p.stat().st_mode
+        if mode & 0o077:
+            raise ValueError(
+                "token file permissions are too open; expected 0600 "
+                "(group/world access refused)")
+    text = p.read_text(encoding="utf-8").strip()
+    if not text or any(ch.isspace() for ch in text):
+        raise ValueError("token file must contain exactly one non-empty token")
+    return text
+
+
+def _resolve_configured_token(token: str | None) -> str | None:
+    if token is not None:
+        return token
+    env_token = os.environ.get("NIRL_API_TOKEN")
+    if env_token:
+        return env_token
+    token_file = os.environ.get("NIRL_API_TOKEN_FILE")
+    if token_file:
+        return _read_token_file(token_file)
+    return None
+
+
 def _build_token_table(token_roles: dict[str, str] | None) -> dict[str, str]:
     """Build {sha256(token): role}. Param wins over env NIRL_API_TOKEN_HASHES.
     Invalid configuration fails closed with ValueError."""
@@ -378,7 +406,7 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
         raise TypeError("max_request_bytes must be an integer")
     if limit_bytes <= 0:
         raise ValueError("max_request_bytes must be > 0")
-    configured_token = token if token is not None else os.environ.get("NIRL_API_TOKEN")
+    configured_token = _resolve_configured_token(token)
     token_table = _build_token_table(token_roles)
     auth_mode = ("token_roles" if token_table else
                  "single_token" if configured_token else "none")
