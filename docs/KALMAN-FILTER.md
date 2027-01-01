@@ -40,6 +40,20 @@ appended to a SHA-256 hash chain checked by `verify_history()`.
 Persisted via `runtime_state` namespace `kalman` when `fabric_db_path` is set;
 reloaded across restart.
 
+## Extended Kalman Filter (v3.33.0, library Python API)
+`nirl_omega/infinity/ekf.py::ExtendedKalmanFilter(states, mean, covariance,
+provenance)`:
+- `predict(f, F_jacobian, Q=None, provenance="")` — f callable maps mean ->
+  predicted mean; F_jacobian callable maps mean -> n x n Jacobian; Q
+  symmetric PSD; full covariance update.
+- `observe(h, H_jacobian, z, R, provenance="")` — h callable maps mean ->
+  predicted measurement; H_jacobian callable maps mean -> m x n; R PD;
+  Joseph form update; validates shapes/finiteness.
+- Hash-chained history (verify_history), snapshot copies, to_state/from_state.
+- Scope: first-order linearization + Gaussian approximation; state estimator,
+  not a predictive world simulator. Callables are Python-only (not exposed
+  over the JSON API).
+
 ## Tests
 `tests/test_kalman.py`: scalar update matches conjugate Gaussian (mean 5,
 var 0.5), constant-velocity predict covariance + correlated observe shrink

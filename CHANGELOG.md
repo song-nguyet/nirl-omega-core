@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.33.0 — 2026-01-01 (Extended Kalman Filter library, full covariance)
+- New `nirl_omega/infinity/ekf.py::ExtendedKalmanFilter`: nonlinear
+  predict(f, F_jacobian, Q) / observe(h, H_jacobian, z, R) with first-order
+  linearization, full covariance + Joseph form, validation, hash-chained
+  history, snapshot copies, to_state/from_state. Python API (callables are
+  not exposed over JSON API); honest scope note.
+- Tests: +3 (199 passed, 1 skipped full suite). Docs:
+  `docs/KALMAN-FILTER.md` extended.
+
 ## v3.32.0 — 2026-01-01 (Rate-limit buckets per valid bearer token)
 - API middleware now keys the sliding-window rate limiter by the SHA-256
   prefix of a VALID bearer token (`token:<16hex>`), so valid tokens get

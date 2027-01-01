@@ -1,6 +1,7 @@
 """NIRL Omega-Infinity (v3.2.0): 15 layers, 60 institutes, 30 engines,
 12 scales, 10 foundation systems. Implemented/tested/verified/proposed
 are kept separate; no AGI/ASI/discovery claims."""
+from .ekf import ExtendedKalmanFilter
 from .engines import ENGINE_META, ENGINES
 from .kalman import KalmanFilter, smooth_trajectory
 from .observatory import CivilizationObservatory
@@ -46,6 +47,7 @@ __all__ = [
                          "WORKFLOW_STEPS",
                          "CivilizationObservatory",
                          "ExperimentCloud",
+                         "ExtendedKalmanFilter",
                          "IndependentScienceNetwork",
                          "KalmanFilter",
                          "KnowledgeFabric",
