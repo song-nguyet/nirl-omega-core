@@ -118,6 +118,8 @@ def main(argv=None) -> int:
     acp.add_argument("--log", required=True)
     acp.add_argument("--seed-file", required=True)
     acp.add_argument("--out", required=True)
+    cn = sub.add_parser("connectors", help="list federation connector metadata")
+    cn.add_argument("--name", default=None)
     st = sub.add_parser("selftest", help="run quick deterministic self-checks")
     st.add_argument("--ledger", default="evidence/ledger/ledger.jsonl")
     st.add_argument("--db", default=None)
@@ -601,6 +603,21 @@ def main(argv=None) -> int:
             return 1
         checkpoint_data["out"] = str(out_path)
         print(json.dumps(checkpoint_data, indent=1))
+    elif args.cmd == "connectors":
+        from .federation import connector_metadata, list_connectors
+        if args.name:
+            try:
+                print(json.dumps(connector_metadata(args.name), indent=1))
+            except KeyError as exc:
+                print(json.dumps({"status": "NOT_FOUND", "error": str(exc)}),
+                      file=sys.stderr)
+                return 1
+        else:
+            items = list_connectors()
+            print(json.dumps({
+                "count": len(items), "connectors": items,
+                "note": ("metadata only; this command makes no network calls; "
+                         "use ingestion commands for data")}, indent=1))
     elif args.cmd == "selftest":
         from .selftest import run_selftest
         out = run_selftest(ledger_path=args.ledger, db_path=args.db,

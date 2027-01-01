@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.45.0 — 2026-01-01 (Federation connector metadata API/CLI)
+- `federation.connector_metadata/list_connectors` expose the 7 connector
+  definitions (source, license, access policy, rate limit, kind, url) with no
+  network calls.
+- API: `GET /api/v1/federation/connectors`,
+  `GET /api/v1/federation/connectors/{name}` (bearer auth; 404 unknown).
+- CLI: `nirl-omega connectors [--name NAME]`.
+- Tests: +1 (217 passed, 1 skipped full suite). Docs:
+  `docs/FEDERATION-CONNECTORS.md`.
+
 ## v3.44.0 — 2026-01-01 (Audit pagination + single ledger record by hash)
 - `GET /api/v1/audit` adds `offset` and returns `{events, count, total,
   limit, offset, chain}`; pages walk backwards from newest in chronological

@@ -46,6 +46,7 @@ from .bundle import verify_bundle
 from .campaign import get_campaign, list_campaigns
 from .claims import ClaimRegistry
 from .database import Database, storage_adapters
+from .federation import connector_metadata, list_connectors
 from .infinity import (
     ENGINE_META,
     ENGINES,
@@ -1125,6 +1126,20 @@ def create_app(db_path: str = ":memory:", token: str | None = None,
             raise HTTPException(status_code=422, detail=str(exc))
         persist_state("claim", "main", claims_registry.to_state())
         return claim
+
+    @app.get(f"{API_PREFIX}/federation/connectors", dependencies=auth)
+    def list_federation_connectors():
+        connectors = list_connectors()
+        return {"count": len(connectors), "connectors": connectors,
+                "note": ("metadata only; this endpoint makes no network "
+                         "calls; use ingestion/knowledge endpoints for data")}
+
+    @app.get(f"{API_PREFIX}/federation/connectors/{{name}}", dependencies=auth)
+    def get_federation_connector(name: str):
+        try:
+            return connector_metadata(name)
+        except KeyError:
+            raise HTTPException(status_code=404, detail="connector not found")
 
     @app.get(f"{API_PREFIX}/campaigns", dependencies=auth)
     def list_campaigns_endpoint(limit: int = 100, offset: int = 0):

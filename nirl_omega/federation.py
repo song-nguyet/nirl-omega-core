@@ -76,6 +76,22 @@ CONNECTORS: dict[str, dict] = {
 }
 
 
+def connector_metadata(name: str) -> dict:
+    """Public metadata for one connector (no network call)."""
+    if name not in CONNECTORS:
+        raise KeyError(f"unknown connector {name!r}")
+    spec = CONNECTORS[name]
+    return {"name": name, "source": spec["source"],
+            "license": spec["license"],
+            "access_policy": spec["access_policy"],
+            "rate_limit": spec["rate_limit"], "kind": spec["kind"],
+            "url": spec.get("url")}
+
+
+def list_connectors() -> list[dict]:
+    return [connector_metadata(name) for name in sorted(CONNECTORS)]
+
+
 def fetch_sample(name: str, timeout: float = 20.0) -> dict:
     """One small real query. Returns provenance record; never fabricates."""
     spec = CONNECTORS[name]
